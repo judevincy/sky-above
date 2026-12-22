@@ -47,3 +47,5 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 
 ## Support
 If Sky Above is useful to you, you can [buy me a coffee](https://buymeacoffee.com/judev).
+
+[<img src="docs/buymeacoffee.png" alt="Buy me a coffee" width="200">](https://buymeacoffee.com/judev)
