@@ -2,7 +2,7 @@
 
 A live "planes over my house" radar for Home Assistant. No accounts or API keys.
 
-Based on an original idea and spec by **ORIGINAL AUTHOR**. Built with Claude.
+Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 
 ## Features
 - Radar and flight list: airline, private, military, police, air ambulance
