@@ -41,5 +41,6 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 ## Notes
 - Home position is read from `zone.home` and rounded to about 1 km before it is sent to the flight feeds.
 - **Police alerts are confirmed working.** On 22 Dec 2026 the automation triggered on a real police helicopter, and a test notification reached an iPhone SE through the Home Assistant app. Please report what you see.
+- Alerts are sent at high priority so Android phones show them at once. If an Android phone still misses them, set the Home Assistant app to unrestricted battery use and turn off "sleeping apps" for it.
 - Police detection uses UK patterns. Edit `overhead.py` for other countries.
 - Data: [adsb.fi](https://adsb.fi) (personal, non-commercial use), adsb.lol, adsbdb.com. Check their terms.
