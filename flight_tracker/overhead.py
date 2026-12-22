@@ -17,10 +17,41 @@ HELI_TYPES = {"EC20","EC30","EC35","EC45","EC55","EC75","H135","H145","H160","H1
     "LYNX","WILD","MRLN","EH10","G2CA","EN28","EN48"}
 
 
+MAX_BYTES = 5_000_000
+NUMBERS = ("lat", "lon", "gs", "track", "true_heading", "baro_rate", "geom_rate",
+           "alt_geom", "dbFlags")
+STRINGS = ("hex", "flight", "r", "t", "desc", "ownOp", "squawk", "category", "emergency")
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None  # urllib then raises HTTPError
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+
+
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-        return json.load(r)
+    with OPENER.open(req, timeout=TIMEOUT) as r:
+        raw = r.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError("response too large")
+    return json.loads(raw)
+
+
+def clean(p):
+    """Drop fields with the wrong type, so one bad record cannot stop the script."""
+    if not isinstance(p, dict):
+        return {}
+    p = dict(p)
+    for keys, kind in ((NUMBERS, (int, float)), (STRINGS, str)):
+        for k in keys:
+            if k in p and (not isinstance(p[k], kind) or isinstance(p[k], bool)):
+                del p[k]
+    if not isinstance(p.get("dbFlags", 0), int):
+        del p["dbFlags"]  # used as a bit mask by classify(), so it must be a whole number
+    return p
 
 
 def load(path, default):
@@ -122,7 +153,7 @@ def plausible(lat, lon, o, d):
 
 def build(items, home_lat, home_lon, nm, cache, now):
     planes = []
-    for p in items:
+    for p in map(clean, items):
         lat, lon, alt = p.get("lat"), p.get("lon"), p.get("alt_baro", p.get("alt_geom"))
         if lat is None or lon is None or alt == "ground" or not p.get("hex"):
             continue

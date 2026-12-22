@@ -122,6 +122,7 @@ notify:
 - They fire when a police or military aircraft comes within 14 miles.
 - The radar range must be **14 miles or more**. At 7 miles the sensor only holds aircraft about 7 miles out, so alerts only cover that distance.
 - At most one alert every 10 minutes.
+- **Don't rely on them for safety or security.** Aircraft position data is not authenticated, so anyone transmitting a callsign such as `NPAS99` would show up as police. Don't connect locks, alarms or other automations to these alerts.
 - Tapping the alert opens `/sky-above/radar`. If your dashboard has a different URL, change `url` and `clickAction` in the package.
 - Running the automation by hand will not send a test, because there is no aircraft to report. Use the test in step b.
 
@@ -154,6 +155,9 @@ map: false                        # optional, removes the map and its button
 | No range buttons | `input_number.sky_above_radius` exists. It comes from the package |
 | No aircraft | Select a larger range, and check your home location |
 | No alerts | The phone test in step 5b works, the automation is on, and the range is 14 miles or more |
+
+## Sharing screenshots
+The radar is centred on your home. A zoomed-in screenshot, especially with the map layer on, can show where you live. Use a wide range (58 miles), or turn the map off, before you share one.
 
 ## Updating
 If you installed the card with HACS, update it from HACS. Copy the other new files over the old ones. Re-apply your notify action if you replaced the package file. Restart. For a manual card install, change the resource URL to `/local/flight-radar/flight-radar-card.js?v=2` (raise the number each time) so browsers load the new card.
