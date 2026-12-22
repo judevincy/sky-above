@@ -26,6 +26,7 @@ h1{margin:0;font:900 26px Orbitron,sans-serif;letter-spacing:3px;text-shadow:0 0
 .range{display:flex;gap:6px;align-items:center;font:12px "Share Tech Mono",monospace;color:var(--cy)}
 .range button{cursor:pointer;border:0;clip-path:${CUT};background:#10021f;color:var(--cy);padding:6px 10px;font:700 12px Orbitron,sans-serif}
 .range button.on{background:var(--cy);color:#0a0118}
+.range .view{color:var(--ye);font:700 12px Orbitron,sans-serif}
 .flight,.blip svg,.blip b{cursor:pointer}
 .flight.sel{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,#0a0118)}
 .blip.sel{z-index:2}
@@ -151,19 +152,25 @@ class FlightRadarCard extends HTMLElement {
   _zoomInit() {
     const radar = this.shadowRoot.querySelector(".radar");
     radar.style.touchAction = "pan-x pan-y";
-    const set = (z) => {
-      const nz = Math.max(1, Math.min(z, (this._full || 1) / 0.5));
-      if (Math.abs(nz - (this._zoom || 1)) < 0.001) return;
-      this._zoom = nz;
+    const set = (v) => {
+      const full = this._full || 1, cur = Math.min(this._view || full, full);
+      const nv = Math.max(0.5, Math.min(v, 50 * 1.15078));
+      if (Math.abs(nv - cur) < 0.001 * cur) return;
+      this._view = nv;
+      if (nv > full) {
+        // zooming out past the data we hold: ask for the next range up
+        const nm = [6, 12, 25, 50].find((n) => n * 1.15078 >= Math.max(nv - 0.01, full + 0.1));
+        if (nm && nm > (this._rangeReq || 0)) { this._rangeReq = nm; this._setRange(nm); }
+      }
       this._redraw();
     };
-    radar.addEventListener("wheel", (e) => { e.preventDefault(); set((this._zoom || 1) * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }, { passive: false });
-    radar.addEventListener("dblclick", () => set(1));
+    radar.addEventListener("wheel", (e) => { e.preventDefault(); set((this._view || this._full || 1) * Math.exp(e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }, { passive: false });
+    radar.addEventListener("dblclick", () => { this._view = null; this._redraw(); });
     const pts = new Map();
-    let d0 = 0, z0 = 1;
+    let d0 = 0, v0 = 1;
     const dist = () => { const [p, q] = [...pts.values()]; return Math.hypot(p.x - q.x, p.y - q.y); };
-    radar.addEventListener("pointerdown", (e) => { if (e.pointerType !== "touch") return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { d0 = dist(); z0 = this._zoom || 1; } });
-    radar.addEventListener("pointermove", (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2 && d0) set(z0 * dist() / d0); });
+    radar.addEventListener("pointerdown", (e) => { if (e.pointerType !== "touch") return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { d0 = dist(); v0 = Math.min(this._view || this._full, this._full); } });
+    radar.addEventListener("pointermove", (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2 && d0) set(v0 * d0 / dist()); });
     const up = (e) => { pts.delete(e.pointerId); d0 = 0; };
     radar.addEventListener("pointerup", up);
     radar.addEventListener("pointercancel", up);
@@ -312,20 +319,24 @@ class FlightRadarCard extends HTMLElement {
   _draw(a) {
     const $ = (s) => this.shadowRoot.querySelector(s);
     const flights = a.flights || [];
-    const counts = a.counts || {};
+    let counts = a.counts || {};
     this._flights = flights;
     this._a = a;
     const full = (a.radius_nm || 12) * 1.15078;
     this._full = full;
-    this._zoom = Math.max(1, Math.min(this._zoom || 1, full / 0.5));
-    const max = full / this._zoom;
+    if (this._rangeReq && full >= this._rangeReq * 1.15078 - 0.01) this._rangeReq = 0;
+    const max = Math.max(0.5, Math.min(this._view || full, full));
+    this._zoom = full / max;
+    const inView = flights.filter((f) => f.miles <= max);
+    counts = {};
+    for (const f of inView) counts[f.kind] = (counts[f.kind] || 0) + 1;
     const chip = (label, n, c) => `<span class="chip" style="--c:var(${c})">${label} ${n}</span>`;
     $("header").innerHTML = `<h1>${esc(this._config.title)}</h1><span class="live"><i></i>LIVE</span><span class="tag">AIRSPACE SCAN // ACTIVE</span>
-      <span class="chips">${chip("In the sky", flights.length, "--cy")}${chip("Airline", counts.airline || 0, "--cy")}${chip("Private", counts.private || 0, "--ye")}${chip("Military", counts.military || 0, "--pk")}${chip("Police", counts.police || 0, "--bl")}</span>
-      ${this._range === null ? "" : `<span class="range">RANGE ${[6, 12, 25, 50].map((n) => `<button data-nm="${n}" class="${n === this._range ? "on" : ""}">${Math.round(n * 1.15078)} mi</button>`).join("")}</span>`}
+      <span class="chips">${chip("In the sky", inView.length, "--cy")}${chip("Airline", counts.airline || 0, "--cy")}${chip("Private", counts.private || 0, "--ye")}${chip("Military", counts.military || 0, "--pk")}${chip("Police", counts.police || 0, "--bl")}</span>
+      ${this._range === null ? "" : `<span class="range">RANGE ${[6, 12, 25, 50].map((n) => `<button data-nm="${n}" class="${Math.abs(n * 1.15078 - max) < max * 0.08 ? "on" : ""}">${Math.round(n * 1.15078)} mi</button>`).join("")}${[6, 12, 25, 50].some((n) => Math.abs(n * 1.15078 - max) < max * 0.08) ? "" : `<b class="view">${max < 10 ? max.toFixed(1) : Math.round(max)} mi</b>`}</span>`}
       ${a.error ? `<span class="error">${esc(a.error)}</span>` : ""}`;
     this._drawMap(max);
-    for (const b of this.shadowRoot.querySelectorAll(".range button")) b.onclick = () => { this._zoom = 1; this._setRange(Number(b.dataset.nm)); };
+    for (const b of this.shadowRoot.querySelectorAll(".range button")) b.onclick = () => { this._view = Number(b.dataset.nm) * 1.15078; this._rangeReq = 0; this._setRange(Number(b.dataset.nm)); };
     $(".rings").innerHTML = [1, 2, 3, 4].map((i) => `<div class="ring" style="inset:${50 - i * 12.5}%"><span>${(max * i / 4).toFixed(i === 4 ? 0 : 1)} mi</span></div>`).join("");
     const color = (k) => `var(--${{ airline: "cy", private: "ye", military: "pk", police: "bl", ambulance: "gn" }[k] || "ye"})`;
     const live = new Set();
@@ -352,7 +363,7 @@ class FlightRadarCard extends HTMLElement {
     }
     for (const [hex, el] of this._blips) if (!live.has(hex)) { el.remove(); this._blips.delete(hex); }
     const place = (code, city) => esc([code, city].filter(Boolean).join(" "));
-    $(".list").innerHTML = flights.map((f) => {
+    $(".list").innerHTML = inView.map((f) => {
       const alt = typeof f.alt_ft === "number" ? `${(f.alt_ft / 1000).toFixed(1)}k ft ${f.climb > 0 ? "▲" : f.climb < 0 ? "▼" : ""}` : "height ?";
       return `<div class="flight" data-hex="${esc(f.hex)}" style="--c:${color(f.kind)}"><div class="bar"></div><div class="info">
         <div class="top"><span class="call">${esc(f.flight)}</span><span class="iata">${esc(f.iata)}</span>
