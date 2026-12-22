@@ -72,5 +72,7 @@ automation:
             url: /sky-above/radar
             clickAction: /sky-above/radar
             image: "{{ f.photo }}"
+            ttl: 0
+            priority: high
       - delay:
           minutes: 10
