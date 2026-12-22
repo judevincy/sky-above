@@ -1,17 +1,30 @@
-# Sky Above
+<div align="center">
 
-A live "planes over my house" radar for Home Assistant. No accounts or API keys.
+# ✈️ Sky Above
+
+[<img src="docs/buymeacoffee.png" alt="Buy me a coffee" width="220">](https://buymeacoffee.com/judev)
+
+**A live radar of the planes over your house.**<br>
+Airline, private, military and police aircraft on one Home Assistant card. No accounts or API keys.
+
+![Home Assistant](https://img.shields.io/badge/Home%20Assistant-custom%20card-41BDF5?logo=homeassistant&logoColor=white)
+![API keys](https://img.shields.io/badge/API%20keys-none-brightgreen)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
+
+[Features](#features) · [Install](#install) · [Notes](#notes) · [Support](#support)
+
+<img src="docs/screenshot.png" alt="Sky Above radar with map layer, 58 mile range" width="760">
 
 Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 
-![Sky Above radar with map layer, 58 mile range](docs/screenshot.png)
+</div>
 
 ## Features
 - Radar and flight list: airline, private, military, police, air ambulance
 - Range buttons (7, 14, 29, 58 miles), plus mouse-wheel and pinch zoom (double-click to reset)
 - Tap a plane for details and a live map link
 - Compass mode (needs HTTPS and a phone with a compass)
-- Map layer under the radar (OpenStreetMap data via OpenStreetMap tiles), with a MAP ON/OFF button. Set `map: false` in the card config to disable it; the tile server sees your area to about 1 km
+- Map layer under the radar (OpenStreetMap tiles), with a MAP ON/OFF button. Set `map: false` in the card config to disable it; the tile server sees your area to about 1 km
 - Compact phone layout
 - Phone alerts for police or military aircraft within 14 miles
 
@@ -46,6 +59,4 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 - Data: [adsb.fi](https://adsb.fi) (personal, non-commercial use), adsb.lol, adsbdb.com. Check their terms.
 
 ## Support
-If Sky Above is useful to you, you can [buy me a coffee](https://buymeacoffee.com/judev).
-
-[<img src="docs/buymeacoffee.png" alt="Buy me a coffee" width="200">](https://buymeacoffee.com/judev)
+Sky Above is free. If it is useful to you, you can [buy me a coffee](https://buymeacoffee.com/judev).
