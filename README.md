@@ -1,0 +1,41 @@
+# Sky Above
+
+A live "planes over my house" radar for Home Assistant. No accounts or API keys.
+
+Based on an original idea and spec by **ORIGINAL AUTHOR**. Built with Claude.
+
+## Features
+- Radar and flight list: airline, private, military, police, air ambulance
+- Range buttons (7, 14, 29, 58 miles)
+- Tap a plane for details and a live map link
+- Compass mode (needs HTTPS and a phone with a compass)
+- Compact phone layout
+- Phone alerts for police or military aircraft within 14 miles
+
+## Install
+1. Copy the folders into your Home Assistant config folder:
+   - `flight_tracker/overhead.py`
+   - `packages/overhead_flights.yaml`
+   - `www/flight-radar/flight-radar-card.js`
+2. Switch on packages in `configuration.yaml` (add to your existing `homeassistant:` block if you have one):
+
+   ```yaml
+   homeassistant:
+     packages: !include_dir_named packages
+   ```
+
+3. In the package file, change `notify.mobile_app_YOUR_PHONE` to your own notify action.
+4. Optional: exclude `sensor.flights_overhead` from the recorder, as its attributes are large.
+5. Check the configuration, then restart Home Assistant.
+6. Add a dashboard resource: `/local/flight-radar/flight-radar-card.js`, type **JavaScript module**.
+7. Create a dashboard with URL `sky-above`, a panel view with path `radar`, and this card:
+
+   ```yaml
+   type: custom:flight-radar-card
+   entity: sensor.flights_overhead
+   ```
+
+## Notes
+- Home position is read from `zone.home` and rounded to about 1 km before it is sent to the flight feeds.
+- Police detection uses UK patterns. Edit `overhead.py` for other countries.
+- Data: [adsb.fi](https://adsb.fi) (personal, non-commercial use), adsb.lol, adsbdb.com. Check their terms.

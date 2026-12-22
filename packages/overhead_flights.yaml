@@ -1,0 +1,76 @@
+# Sky Above - live planes near home. Home position comes from zone.home.
+# Change notify.mobile_app_YOUR_PHONE below to your own notify action.
+input_number:
+  sky_above_radius:
+    name: Sky Above radius
+    min: 6
+    max: 50
+    step: 1
+    unit_of_measurement: nmi
+    icon: mdi:radar
+
+command_line:
+  - sensor:
+      name: Flights Overhead
+      unique_id: sky_above_flights_overhead
+      command: >-
+        python3 /config/flight_tracker/overhead.py
+        {{ state_attr('zone.home','latitude') }}
+        {{ state_attr('zone.home','longitude') }}
+        {{ states('input_number.sky_above_radius') | int(25) }}
+      scan_interval: 20
+      command_timeout: 45
+      value_template: "{{ value_json.flights | length }}"
+      json_attributes:
+        - updated
+        - radius_nm
+        - counts
+        - error
+        - flights
+
+template:
+  - binary_sensor:
+      - name: Military Aircraft Overhead
+        unique_id: sky_above_military_overhead
+        state: >-
+          {{ (state_attr('sensor.flights_overhead','flights') or [])
+             | selectattr('kind','eq','military') | selectattr('miles','le',14) | list | count > 0 }}
+      - name: Police Aircraft Overhead
+        unique_id: sky_above_police_overhead
+        state: >-
+          {{ (state_attr('sensor.flights_overhead','flights') or [])
+             | selectattr('kind','eq','police') | selectattr('miles','le',14) | list | count > 0 }}
+
+automation:
+  - id: sky_above_police_military_alert
+    alias: Sky Above - police or military aircraft alert
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id:
+          - binary_sensor.police_aircraft_overhead
+          - binary_sensor.military_aircraft_overhead
+        from: "off"
+        to: "on"
+    actions:
+      - variables:
+          kind: "{{ 'police' if 'police' in trigger.entity_id else 'military' }}"
+          f: >-
+            {{ (state_attr('sensor.flights_overhead','flights') or [])
+               | selectattr('kind','eq',kind) | selectattr('miles','le',14) | list | first | default(none) }}
+      - condition: template
+        value_template: "{{ f is mapping }}"
+      - action: notify.mobile_app_YOUR_PHONE
+        data:
+          title: "{{ kind | title }} {{ 'helicopter' if f.heli else 'aircraft' }} overhead"
+          message: >-
+            {{ f.flight }}, {{ f.who }}. {{ f.type or 'Type unknown' }}.
+            {{ f.miles }} miles away,
+            {{ '{:,}'.format(f.alt_ft) ~ ' ft' if f.alt_ft is number else 'height unknown' }},
+            {{ f.mph ~ ' mph' if f.mph is number else 'speed unknown' }}.
+          data:
+            url: /sky-above/radar
+            clickAction: /sky-above/radar
+            image: "{{ f.photo }}"
+      - delay:
+          minutes: 10
