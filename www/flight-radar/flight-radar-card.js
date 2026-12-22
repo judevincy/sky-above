@@ -184,7 +184,7 @@ class FlightRadarCard extends HTMLElement {
         const m = 2 ** z;
         if (ty < 0 || ty >= m) continue;
         const wx = ((tx % m) + m) % m;
-        html += `<img alt="" loading="lazy" referrerpolicy="no-referrer" src="https://tile.openstreetmap.org/${z}/${wx}/${ty}.png" style="left:${((tx * 256 - x0) / px * 100).toFixed(3)}%;top:${((ty * 256 - y0) / px * 100).toFixed(3)}%;width:${(256 / px * 100).toFixed(3)}%">`;
+        html += `<img alt="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="https://tile.openstreetmap.org/${z}/${wx}/${ty}.png" style="left:${((tx * 256 - x0) / px * 100).toFixed(3)}%;top:${((ty * 256 - y0) / px * 100).toFixed(3)}%;width:${(256 / px * 100).toFixed(3)}%">`;
       }
     }
     box.innerHTML = html;
