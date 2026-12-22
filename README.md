@@ -11,7 +11,7 @@ Airline, private, military and police aircraft on one Home Assistant card. No ac
 ![API keys](https://img.shields.io/badge/API%20keys-none-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
-[Features](#features) · [Install](#install) · [Notes](#notes) · [Support](#support)
+[Features](#features) · [Install](#install) · [Alerts](#5-set-up-phone-alerts) · [Troubleshooting](#troubleshooting) · [Notes](#notes) · [Support](#support)
 
 <img src="docs/screenshot.png" alt="Sky Above radar with map layer, 58 mile range" width="760">
 
@@ -26,35 +26,146 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 - Compass mode (needs HTTPS and a phone with a compass)
 - Map layer under the radar (OpenStreetMap tiles), with a MAP ON/OFF button. Set `map: false` in the card config to disable it; the tile server sees your area to about 1 km
 - Compact phone layout
-- Phone alerts for police or military aircraft within 14 miles
+- Phone alerts for police or military aircraft within 14 miles (with the range at 14 miles or more)
 
 ## Install
-1. Copy the folders into your Home Assistant config folder:
-   - `flight_tracker/overhead.py`
-   - `packages/overhead_flights.yaml`
-   - `www/flight-radar/flight-radar-card.js`
-2. Switch on packages in `configuration.yaml` (add to your existing `homeassistant:` block if you have one):
 
-   ```yaml
-   homeassistant:
-     packages: !include_dir_named packages
-   ```
+Allow about 15 minutes. Steps 1 to 4 give you the radar. Step 5 adds phone alerts.
 
-3. In the package file, change `notify.mobile_app_YOUR_PHONE` to your own notify action.
-4. Optional: exclude `sensor.flights_overhead` from the recorder, as its attributes are large.
-5. Check the configuration, then restart Home Assistant.
-6. Add a dashboard resource: `/local/flight-radar/flight-radar-card.js`, type **JavaScript module**.
-7. Create a dashboard with URL `sky-above`, a panel view with path `radar`, and this card:
+### Before you start
+- Home Assistant with administrator access, and a way to edit files in the config folder (File editor, Studio Code Server or Samba share add-on).
+- Your home location set in **Settings > System > General** (the radar is centred on `zone.home`).
+- For phone alerts: the Home Assistant app installed and logged in on each phone, with notifications allowed.
+
+### 1. Copy the files
+On this page choose **Code > Download ZIP**, unzip it, and copy these three files into your config folder. Create any folder that does not exist.
+
+| File | Goes to | What it does |
+|---|---|---|
+| `flight_tracker/overhead.py` | `/config/flight_tracker/overhead.py` | Fetches the aircraft |
+| `packages/overhead_flights.yaml` | `/config/packages/overhead_flights.yaml` | Sensors, range helper and alert automation |
+| `www/flight-radar/flight-radar-card.js` | `/config/www/flight-radar/flight-radar-card.js` | The radar card |
+
+### 2. Switch on packages
+Add this to `configuration.yaml`. If you already have a `homeassistant:` block, add only the `packages:` line inside it. If you already load packages from another folder, put `overhead_flights.yaml` there instead.
+
+```yaml
+homeassistant:
+  packages: !include_dir_named packages
+```
+
+Optional: the sensor holds a lot of data, so you can keep it out of your history database. If you already have a `recorder:` block, merge this into it.
+
+```yaml
+recorder:
+  exclude:
+    entities:
+      - sensor.flights_overhead
+```
+
+### 3. Check and restart
+1. Go to **Settings > Tools > YAML** (**Developer tools > YAML** on older versions) and select **Check configuration**.
+2. Restart Home Assistant.
+3. In **Tools > States**, find `sensor.flights_overhead`. Its state is the number of aircraft in range and its `error` attribute should be empty.
+
+The alert step (5) can be done now or later. Until you do it, Home Assistant may report that the `notify.mobile_app_YOUR_PHONE` action does not exist.
+
+### 4. Add the card
+1. Go to **Settings > Dashboards**, open the **⋮** menu, choose **Resources** and add:
+   - URL: `/local/flight-radar/flight-radar-card.js`
+   - Type: **JavaScript module**
+2. In **Settings > Dashboards**, add a new dashboard from scratch with the URL `sky-above`.
+3. Open it, edit the view, set **View type** to **Panel (single card)** and the view URL to `radar`.
+4. Add a **Manual** card:
 
    ```yaml
    type: custom:flight-radar-card
    entity: sensor.flights_overhead
    ```
 
+5. Refresh the browser. In the phone app, close and reopen it if the card does not appear.
+6. **Select the 14 mi range button or larger.** A new install starts at 7 miles.
+
+To show the radar on an existing dashboard instead, add the same card there and see the note about `/sky-above/radar` in step 5.
+
+### 5. Set up phone alerts
+**a. Find your phone's notify action.** Go to **Settings > Tools > Actions** and type `notify.mobile_app`. You will see one entry per phone, such as `notify.mobile_app_pixel_8`.
+
+**b. Send a test** from the same screen. If it does not arrive, fix that before going further.
+
+```yaml
+action: notify.mobile_app_YOUR_PHONE
+data:
+  title: Sky Above test
+  message: Alerts can reach this phone.
+  data:
+    ttl: 0
+    priority: high
+```
+
+**c. Put the name in the package.** In `/config/packages/overhead_flights.yaml`, replace `notify.mobile_app_YOUR_PHONE` with your action.
+
+**More than one phone?** Create a group in `configuration.yaml`, then use `notify.my_phones` in the package. If you already have a `notify:` block, add the group to it.
+
+```yaml
+notify:
+  - platform: group
+    name: my_phones
+    services:
+      - action: mobile_app_first_phone
+      - action: mobile_app_second_phone
+```
+
+**d. Restart Home Assistant**, then check that **Sky Above - police or military aircraft alert** is listed and on under **Settings > Automations & scenes**.
+
+**How alerts behave**
+- They fire when a police or military aircraft comes within 14 miles.
+- The radar range must be **14 miles or more**. At 7 miles the sensor only holds aircraft about 7 miles out, so alerts only cover that distance.
+- At most one alert every 10 minutes.
+- Tapping the alert opens `/sky-above/radar`. If your dashboard has a different URL, change `url` and `clickAction` in the package.
+- Running the automation by hand will not send a test, because there is no aircraft to report. Use the test in step b.
+
+**Android phones that miss alerts:** set the Home Assistant app to unrestricted battery use and turn off "sleeping apps" for it.
+
+## Using the card
+| Feature | How |
+|---|---|
+| Range | 7, 14, 29 and 58 mile buttons |
+| Zoom | Mouse wheel or pinch. Double-click to reset |
+| Aircraft details | Tap a plane or a list entry, then **Live map** for its track |
+| Map layer | **MAP ON/OFF** button, remembered per browser |
+| Compass mode | **COMPASS** button. Needs an `https://` address and a phone with a compass |
+
+Card options:
+
+```yaml
+type: custom:flight-radar-card
+entity: sensor.flights_overhead   # required
+title: SKY ABOVE                  # optional heading
+map: false                        # optional, removes the map and its button
+```
+
+## Troubleshooting
+| Problem | Check |
+|---|---|
+| `Custom element doesn't exist: flight-radar-card` | The resource URL and type in step 4, then refresh the browser |
+| `Entity sensor.flights_overhead not found` | Packages are switched on (step 2) and you restarted |
+| `No live data` | Home Assistant can reach `opendata.adsb.fi` and `api.adsb.lol` |
+| No range buttons | `input_number.sky_above_radius` exists. It comes from the package |
+| No aircraft | Select a larger range, and check your home location |
+| No alerts | The phone test in step 5b works, the automation is on, and the range is 14 miles or more |
+
+## Updating
+Copy the new files over the old ones. Re-apply your notify action if you replaced the package file. Restart, then change the resource URL to `/local/flight-radar/flight-radar-card.js?v=2` (raise the number each time) so browsers load the new card.
+
+## Removing
+Delete the dashboard and the resource, delete the three files (and `cache.json` and `last.json` in `/config/flight_tracker`), then restart. Remove the recorder and notify lines if you added them.
+
 ## Notes
 - Home position is read from `zone.home` and rounded to about 1 km before it is sent to the flight feeds.
 - **Police alerts are confirmed working.** On 22 Dec 2026 the automation triggered on a real police helicopter, and a test notification reached an iPhone SE through the Home Assistant app. Please report what you see.
-- Alerts are sent at high priority so Android phones show them at once. If an Android phone still misses them, set the Home Assistant app to unrestricted battery use and turn off "sleeping apps" for it.
+- Alerts are sent at high priority so Android phones show them at once.
+- The card loads its fonts from Google Fonts.
 - Police detection uses UK patterns. Edit `overhead.py` for other countries.
 - Data: [adsb.fi](https://adsb.fi) (personal, non-commercial use), adsb.lol, adsbdb.com. Check their terms.
 
