@@ -9,6 +9,7 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 - Range buttons (7, 14, 29, 58 miles)
 - Tap a plane for details and a live map link
 - Compass mode (needs HTTPS and a phone with a compass)
+- Map layer under the radar (OpenStreetMap data via CARTO tiles), with a MAP ON/OFF button. Set `map: false` in the card config to disable it; the tile server sees your area to about 1 km
 - Compact phone layout
 - Phone alerts for police or military aircraft within 14 miles
 

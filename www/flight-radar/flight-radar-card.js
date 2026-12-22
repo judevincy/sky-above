@@ -39,8 +39,8 @@ h1{margin:0;font:900 26px Orbitron,sans-serif;letter-spacing:3px;text-shadow:0 0
 .pop dt{color:#8fa9c2}.pop dd{margin:0;font-weight:700}
 .pop a{display:block;text-align:center;padding:10px;background:var(--c);color:#0a0118;font:700 13px Orbitron,sans-serif;text-decoration:none}
 .scope{display:flex;flex-direction:column;gap:10px;align-items:center;min-width:0}
-.compass{cursor:pointer;border:1px solid var(--cy);clip-path:${CUT};background:#10021f;color:var(--cy);padding:8px 14px;font:700 12px Orbitron,sans-serif}
-.compass.on{background:var(--cy);color:#0a0118}
+.compass,.maptog{cursor:pointer;border:1px solid var(--cy);clip-path:${CUT};background:#10021f;color:var(--cy);padding:8px 14px;font:700 12px Orbitron,sans-serif}
+.compass.on,.maptog.on{background:var(--cy);color:#0a0118}
 .note{font:13px "Share Tech Mono",monospace;color:var(--ye);text-align:center}
 .radar{transform:rotate(var(--rot,0deg));transition:transform .2s linear}
 .pt{transform:translate(-50%,-50%) rotate(calc(-1 * var(--rot,0deg)))!important}
@@ -50,6 +50,9 @@ h1{margin:0;font:900 26px Orbitron,sans-serif;letter-spacing:3px;text-shadow:0 0
 .error{width:100%;color:var(--ye);font:13px "Share Tech Mono",monospace}
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
 .radar{position:relative;width:100%;aspect-ratio:1;border-radius:50%;border:2px solid var(--cy);box-shadow:0 0 18px var(--cy),inset 0 0 30px rgba(0,240,255,.25);background:rgba(5,0,18,.75)}
+.map{position:absolute;inset:0;border-radius:50%;overflow:hidden;opacity:.8;filter:saturate(.7) brightness(1.25)}
+.map img{position:absolute;display:block;max-width:none}
+.btns{display:flex;gap:8px}
 .sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent 0 290deg,rgba(255,42,109,.55) 360deg);animation:spin 4s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .ring{position:absolute;border:1px dashed rgba(0,240,255,.45);border-radius:50%}
@@ -131,16 +134,60 @@ class FlightRadarCard extends HTMLElement {
     }
     const root = this.shadowRoot || this.attachShadow({ mode: "open" });
     root.innerHTML = `<style>${CSS}</style><div class="wrap"><i class="hud tl"></i><i class="hud tr"></i><i class="hud bl"></i><i class="hud br"></i>
-      <header></header><main><div class="scope"><div class="radar"><div class="sweep"></div><div class="rings"></div>
+      <header></header><main><div class="scope"><div class="radar"><div class="map"></div><div class="sweep"></div><div class="rings"></div>
       <span class="pt" style="left:50%;top:5%">N</span><span class="pt" style="left:95%;top:50%">E</span><span class="pt" style="left:50%;top:95%">S</span><span class="pt" style="left:5%;top:50%">W</span>
-      <div class="home"></div><div class="blips"></div></div><button class="compass">COMPASS OFF</button><div class="note"></div></div><div class="list"></div></main><footer></footer></div><div class="pop" hidden></div>`;
+      <div class="home"></div><div class="blips"></div></div><div class="btns"><button class="compass">COMPASS OFF</button><button class="maptog">MAP ON</button></div><div class="note"></div></div><div class="list"></div></main><footer></footer></div><div class="pop" hidden></div>`;
     this._blips = new Map();
     if (!this._listening) this._listening = true, root.addEventListener("click", (e) => {
+      if (e.target.closest(".maptog")) return this._mapToggle();
       if (e.target.closest(".compass")) return this._compass(!this._onTurn);
       if (e.target.closest(".close")) return this._select(null);
       const hit = e.target.closest("[data-hex]");
       if (hit) this._select(hit.dataset.hex);
     });
+  }
+  // Map layer: CARTO dark tiles (OpenStreetMap data) under the radar, centred on the HA home position.
+  // Disable with `map: false` in the card config. Tile requests reveal your area (~1 km) to the tile server.
+  _mapOn() {
+    if (this._config.map === false) return false;
+    try { return localStorage.getItem("sky-above-map") !== "off"; } catch (e) { return true; }
+  }
+  _mapToggle() {
+    try { localStorage.setItem("sky-above-map", this._mapOn() ? "off" : "on"); } catch (e) {}
+    this._mapKey = null;
+    this._drawMap(this._mapMax);
+  }
+  _drawMap(max) {
+    const root = this.shadowRoot, box = root.querySelector(".map"), btn = root.querySelector(".maptog");
+    const cfg = this._hass && this._hass.config;
+    const on = this._mapOn() && cfg && typeof cfg.latitude === "number";
+    btn.hidden = this._config.map === false;
+    btn.textContent = on ? "MAP ON" : "MAP OFF";
+    btn.classList.toggle("on", !on);
+    this._mapMax = max;
+    const key = on ? `${max}|${cfg.latitude}|${cfg.longitude}` : "off";
+    if (key === this._mapKey) return;
+    this._mapKey = key;
+    box.innerHTML = "";
+    if (!on) return;
+    const D = 2 * max * 1609.344; // radar diameter in metres
+    const lat = cfg.latitude * Math.PI / 180;
+    const z = Math.max(5, Math.min(16, Math.ceil(Math.log2(156543.03392 * Math.cos(lat) * 900 / D))));
+    const n = 2 ** z * 256;
+    const cx = (cfg.longitude + 180) / 360 * n;
+    const cy = (1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2 * n;
+    const px = D / (156543.03392 * Math.cos(lat) / 2 ** z); // radar diameter in tile pixels
+    const x0 = cx - px / 2, y0 = cy - px / 2;
+    let html = "";
+    for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + px) / 256); tx++) {
+      for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + px) / 256); ty++) {
+        const m = 2 ** z;
+        if (ty < 0 || ty >= m) continue;
+        const sub = "abcd"[(tx + ty) & 3], wx = ((tx % m) + m) % m;
+        html += `<img alt="" loading="lazy" referrerpolicy="no-referrer" src="https://${sub}.basemaps.cartocdn.com/dark_all/${z}/${wx}/${ty}@2x.png" style="left:${((tx * 256 - x0) / px * 100).toFixed(3)}%;top:${((ty * 256 - y0) / px * 100).toFixed(3)}%;width:${(256 / px * 100).toFixed(3)}%">`;
+      }
+    }
+    box.innerHTML = html;
   }
   // Turns the radar so the top of the screen is the direction the phone points.
   async _compass(on) {
@@ -235,6 +282,7 @@ class FlightRadarCard extends HTMLElement {
       <span class="chips">${chip("In the sky", flights.length, "--cy")}${chip("Airline", counts.airline || 0, "--cy")}${chip("Private", counts.private || 0, "--ye")}${chip("Military", counts.military || 0, "--pk")}${chip("Police", counts.police || 0, "--bl")}</span>
       ${this._range === null ? "" : `<span class="range">RANGE ${[6, 12, 25, 50].map((n) => `<button data-nm="${n}" class="${n === this._range ? "on" : ""}">${Math.round(n * 1.15078)} mi</button>`).join("")}</span>`}
       ${a.error ? `<span class="error">${esc(a.error)}</span>` : ""}`;
+    this._drawMap(max);
     for (const b of this.shadowRoot.querySelectorAll(".range button")) b.onclick = () => this._setRange(Number(b.dataset.nm));
     $(".rings").innerHTML = [1, 2, 3, 4].map((i) => `<div class="ring" style="inset:${50 - i * 12.5}%"><span>${(max * i / 4).toFixed(i === 4 ? 0 : 1)} mi</span></div>`).join("");
     const color = (k) => `var(--${{ airline: "cy", private: "ye", military: "pk", police: "bl", ambulance: "gn" }[k] || "ye"})`;
@@ -273,7 +321,7 @@ class FlightRadarCard extends HTMLElement {
         <span class="dist">${esc(f.miles)} mi ${compass(f.bearing)}</span></div></div>`;
     }).join("") || `<div class="empty">NO AIRCRAFT IN RANGE</div>`;
     this._mark();
-    $("footer").innerHTML = `Updated ${esc(a.updated || "never")} · Radius ${Math.round(max)} mi · Data: <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, adsb.lol, adsbdb.com`;
+    $("footer").innerHTML = `Updated ${esc(a.updated || "never")} · Radius ${Math.round(max)} mi · Data: <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, adsb.lol, adsbdb.com${this._mapOn() ? ' · Map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>' : ""}`;
   }
 }
 customElements.define("flight-radar-card", FlightRadarCard);
