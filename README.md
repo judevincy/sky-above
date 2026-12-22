@@ -161,9 +161,12 @@ Copy the new files over the old ones. Re-apply your notify action if you replace
 ## Removing
 Delete the dashboard and the resource, delete the three files (and `cache.json` and `last.json` in `/config/flight_tracker`), then restart. Remove the recorder and notify lines if you added them.
 
+## Alert example
+<img src="docs/alert-s24.jpg" alt="Phone notification: Police helicopter overhead, UKP41, 13.9 miles away" width="420">
+
 ## Notes
 - Home position is read from `zone.home` and rounded to about 1 km before it is sent to the flight feeds.
-- **Police alerts are confirmed working.** On 22 Dec 2026 the automation triggered on a real police helicopter, and a test notification reached an iPhone SE through the Home Assistant app. Please report what you see.
+- **Police alerts are confirmed working.** On 22 Dec 2026 a real police helicopter (NPAS UKP41) triggered the alert and it showed up on an Android phone, as in the picture under "Alert example". A test notification also reached an iPhone SE. Please report what you see.
 - Alerts are sent at high priority so Android phones show them at once.
 - The card loads its fonts from Google Fonts.
 - Police detection uses UK patterns. Edit `overhead.py` for other countries.
