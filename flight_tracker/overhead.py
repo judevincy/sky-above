@@ -49,6 +49,8 @@ def clean(p):
         for k in keys:
             if k in p and (not isinstance(p[k], kind) or isinstance(p[k], bool)):
                 del p[k]
+    if not isinstance(p.get("dbFlags", 0), int):
+        del p["dbFlags"]  # used as a bit mask by classify(), so it must be a whole number
     return p
 
 
