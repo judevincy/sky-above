@@ -6,7 +6,7 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 
 ## Features
 - Radar and flight list: airline, private, military, police, air ambulance
-- Range buttons (7, 14, 29, 58 miles)
+- Range buttons (7, 14, 29, 58 miles), plus mouse-wheel and pinch zoom (double-click to reset)
 - Tap a plane for details and a live map link
 - Compass mode (needs HTTPS and a phone with a compass)
 - Map layer under the radar (OpenStreetMap data via OpenStreetMap tiles), with a MAP ON/OFF button. Set `map: false` in the card config to disable it; the tile server sees your area to about 1 km

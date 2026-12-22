@@ -138,6 +138,7 @@ class FlightRadarCard extends HTMLElement {
       <span class="pt" style="left:50%;top:5%">N</span><span class="pt" style="left:95%;top:50%">E</span><span class="pt" style="left:50%;top:95%">S</span><span class="pt" style="left:5%;top:50%">W</span>
       <div class="home"></div><div class="blips"></div></div><div class="btns"><button class="compass">COMPASS OFF</button><button class="maptog">MAP ON</button></div><div class="note"></div></div><div class="list"></div></main><footer></footer></div><div class="pop" hidden></div>`;
     this._blips = new Map();
+    this._zoomInit();
     if (!this._listening) this._listening = true, root.addEventListener("click", (e) => {
       if (e.target.closest(".maptog")) return this._mapToggle();
       if (e.target.closest(".compass")) return this._compass(!this._onTurn);
@@ -145,6 +146,34 @@ class FlightRadarCard extends HTMLElement {
       const hit = e.target.closest("[data-hex]");
       if (hit) this._select(hit.dataset.hex);
     });
+  }
+  // Zoom: mouse wheel, or pinch on a touch screen. Double-click resets. Shows a smaller range, so planes spread out.
+  _zoomInit() {
+    const radar = this.shadowRoot.querySelector(".radar");
+    radar.style.touchAction = "pan-x pan-y";
+    const set = (z) => {
+      const nz = Math.max(1, Math.min(z, (this._full || 1) / 0.5));
+      if (Math.abs(nz - (this._zoom || 1)) < 0.001) return;
+      this._zoom = nz;
+      this._redraw();
+    };
+    radar.addEventListener("wheel", (e) => { e.preventDefault(); set((this._zoom || 1) * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }, { passive: false });
+    radar.addEventListener("dblclick", () => set(1));
+    const pts = new Map();
+    let d0 = 0, z0 = 1;
+    const dist = () => { const [p, q] = [...pts.values()]; return Math.hypot(p.x - q.x, p.y - q.y); };
+    radar.addEventListener("pointerdown", (e) => { if (e.pointerType !== "touch") return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { d0 = dist(); z0 = this._zoom || 1; } });
+    radar.addEventListener("pointermove", (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2 && d0) set(z0 * dist() / d0); });
+    const up = (e) => { pts.delete(e.pointerId); d0 = 0; };
+    radar.addEventListener("pointerup", up);
+    radar.addEventListener("pointercancel", up);
+  }
+  _redraw() {
+    if (!this._a) return;
+    this._mapDefer = true;
+    for (const el of this._blips.values()) el.style.transition = "none";
+    this._draw(this._a);
+    requestAnimationFrame(() => requestAnimationFrame(() => { for (const el of this._blips.values()) el.style.transition = ""; }));
   }
   // Map layer: OpenStreetMap tiles, darkened with a CSS filter under the radar, centred on the HA home position.
   // Disable with `map: false` in the card config. Tile requests reveal your area (~1 km) to the tile server.
@@ -167,7 +196,16 @@ class FlightRadarCard extends HTMLElement {
     this._mapMax = max;
     const key = on ? `${max}|${cfg.latitude}|${cfg.longitude}` : "off";
     if (key === this._mapKey) return;
+    if (on && this._mapDefer && this._mapDrawn) {
+      // while zooming, stretch the current tiles and fetch fresh ones once the zoom settles
+      const t = box.firstElementChild;
+      if (t) t.style.transform = `scale(${this._mapDrawn / max})`;
+      clearTimeout(this._mapT);
+      this._mapT = setTimeout(() => { this._mapDefer = false; this._drawMap(this._mapMax); }, 180);
+      return;
+    }
     this._mapKey = key;
+    this._mapDrawn = max;
     box.innerHTML = "";
     if (!on) return;
     const D = 2 * max * 1609.344; // radar diameter in metres
@@ -187,7 +225,7 @@ class FlightRadarCard extends HTMLElement {
         html += `<img alt="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="https://tile.openstreetmap.org/${z}/${wx}/${ty}.png" style="left:${((tx * 256 - x0) / px * 100).toFixed(3)}%;top:${((ty * 256 - y0) / px * 100).toFixed(3)}%;width:${(256 / px * 100).toFixed(3)}%">`;
       }
     }
-    box.innerHTML = html;
+    box.innerHTML = `<div style="position:absolute;inset:0">${html}</div>`;
   }
   // Turns the radar so the top of the screen is the direction the phone points.
   async _compass(on) {
@@ -276,14 +314,18 @@ class FlightRadarCard extends HTMLElement {
     const flights = a.flights || [];
     const counts = a.counts || {};
     this._flights = flights;
-    const max = (a.radius_nm || 12) * 1.15078;
+    this._a = a;
+    const full = (a.radius_nm || 12) * 1.15078;
+    this._full = full;
+    this._zoom = Math.max(1, Math.min(this._zoom || 1, full / 0.5));
+    const max = full / this._zoom;
     const chip = (label, n, c) => `<span class="chip" style="--c:var(${c})">${label} ${n}</span>`;
     $("header").innerHTML = `<h1>${esc(this._config.title)}</h1><span class="live"><i></i>LIVE</span><span class="tag">AIRSPACE SCAN // ACTIVE</span>
       <span class="chips">${chip("In the sky", flights.length, "--cy")}${chip("Airline", counts.airline || 0, "--cy")}${chip("Private", counts.private || 0, "--ye")}${chip("Military", counts.military || 0, "--pk")}${chip("Police", counts.police || 0, "--bl")}</span>
       ${this._range === null ? "" : `<span class="range">RANGE ${[6, 12, 25, 50].map((n) => `<button data-nm="${n}" class="${n === this._range ? "on" : ""}">${Math.round(n * 1.15078)} mi</button>`).join("")}</span>`}
       ${a.error ? `<span class="error">${esc(a.error)}</span>` : ""}`;
     this._drawMap(max);
-    for (const b of this.shadowRoot.querySelectorAll(".range button")) b.onclick = () => this._setRange(Number(b.dataset.nm));
+    for (const b of this.shadowRoot.querySelectorAll(".range button")) b.onclick = () => { this._zoom = 1; this._setRange(Number(b.dataset.nm)); };
     $(".rings").innerHTML = [1, 2, 3, 4].map((i) => `<div class="ring" style="inset:${50 - i * 12.5}%"><span>${(max * i / 4).toFixed(i === 4 ? 0 : 1)} mi</span></div>`).join("");
     const color = (k) => `var(--${{ airline: "cy", private: "ye", military: "pk", police: "bl", ambulance: "gn" }[k] || "ye"})`;
     const live = new Set();
@@ -295,6 +337,7 @@ class FlightRadarCard extends HTMLElement {
         this._blips.set(f.hex, el);
         $(".blips").appendChild(el);
       }
+      el.style.display = f.miles > max ? "none" : "";
       const r = Math.min(f.miles / max, 1) * 50;
       const rad = f.bearing * Math.PI / 180;
       const x = 50 + r * Math.sin(rad);
@@ -321,7 +364,7 @@ class FlightRadarCard extends HTMLElement {
         <span class="dist">${esc(f.miles)} mi ${compass(f.bearing)}</span></div></div>`;
     }).join("") || `<div class="empty">NO AIRCRAFT IN RANGE</div>`;
     this._mark();
-    $("footer").innerHTML = `Updated ${esc(a.updated || "never")} · Radius ${Math.round(max)} mi · Data: <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, adsb.lol, adsbdb.com${this._mapOn() ? ' · Map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' : ""}`;
+    $("footer").innerHTML = `Updated ${esc(a.updated || "never")} · Radius ${max < 10 ? max.toFixed(1) : Math.round(max)} mi${this._zoom > 1.01 ? ` (zoomed ×${this._zoom.toFixed(1)}, double-click to reset)` : ""} · Data: <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, adsb.lol, adsbdb.com${this._mapOn() ? ' · Map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' : ""}`;
   }
 }
 customElements.define("flight-radar-card", FlightRadarCard);
