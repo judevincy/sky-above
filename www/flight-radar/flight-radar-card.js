@@ -50,7 +50,7 @@ h1{margin:0;font:900 26px Orbitron,sans-serif;letter-spacing:3px;text-shadow:0 0
 .error{width:100%;color:var(--ye);font:13px "Share Tech Mono",monospace}
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
 .radar{position:relative;width:100%;aspect-ratio:1;border-radius:50%;border:2px solid var(--cy);box-shadow:0 0 18px var(--cy),inset 0 0 30px rgba(0,240,255,.25);background:rgba(5,0,18,.75)}
-.map{position:absolute;inset:0;border-radius:50%;overflow:hidden;opacity:.8;filter:saturate(.7) brightness(1.25)}
+.map{position:absolute;inset:0;border-radius:50%;overflow:hidden;opacity:.85;filter:invert(1) hue-rotate(180deg) saturate(.55) brightness(.85) contrast(1.1)}
 .map img{position:absolute;display:block;max-width:none}
 .btns{display:flex;gap:8px}
 .sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent 0 290deg,rgba(255,42,109,.55) 360deg);animation:spin 4s linear infinite}
@@ -146,7 +146,7 @@ class FlightRadarCard extends HTMLElement {
       if (hit) this._select(hit.dataset.hex);
     });
   }
-  // Map layer: CARTO dark tiles (OpenStreetMap data) under the radar, centred on the HA home position.
+  // Map layer: OpenStreetMap tiles, darkened with a CSS filter under the radar, centred on the HA home position.
   // Disable with `map: false` in the card config. Tile requests reveal your area (~1 km) to the tile server.
   _mapOn() {
     if (this._config.map === false) return false;
@@ -183,8 +183,8 @@ class FlightRadarCard extends HTMLElement {
       for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + px) / 256); ty++) {
         const m = 2 ** z;
         if (ty < 0 || ty >= m) continue;
-        const sub = "abcd"[(tx + ty) & 3], wx = ((tx % m) + m) % m;
-        html += `<img alt="" loading="lazy" referrerpolicy="no-referrer" src="https://${sub}.basemaps.cartocdn.com/dark_all/${z}/${wx}/${ty}@2x.png" style="left:${((tx * 256 - x0) / px * 100).toFixed(3)}%;top:${((ty * 256 - y0) / px * 100).toFixed(3)}%;width:${(256 / px * 100).toFixed(3)}%">`;
+        const wx = ((tx % m) + m) % m;
+        html += `<img alt="" loading="lazy" referrerpolicy="no-referrer" src="https://tile.openstreetmap.org/${z}/${wx}/${ty}.png" style="left:${((tx * 256 - x0) / px * 100).toFixed(3)}%;top:${((ty * 256 - y0) / px * 100).toFixed(3)}%;width:${(256 / px * 100).toFixed(3)}%">`;
       }
     }
     box.innerHTML = html;
@@ -321,7 +321,7 @@ class FlightRadarCard extends HTMLElement {
         <span class="dist">${esc(f.miles)} mi ${compass(f.bearing)}</span></div></div>`;
     }).join("") || `<div class="empty">NO AIRCRAFT IN RANGE</div>`;
     this._mark();
-    $("footer").innerHTML = `Updated ${esc(a.updated || "never")} · Radius ${Math.round(max)} mi · Data: <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, adsb.lol, adsbdb.com${this._mapOn() ? ' · Map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>' : ""}`;
+    $("footer").innerHTML = `Updated ${esc(a.updated || "never")} · Radius ${Math.round(max)} mi · Data: <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, adsb.lol, adsbdb.com${this._mapOn() ? ' · Map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' : ""}`;
   }
 }
 customElements.define("flight-radar-card", FlightRadarCard);
