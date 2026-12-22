@@ -40,5 +40,6 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 
 ## Notes
 - Home position is read from `zone.home` and rounded to about 1 km before it is sent to the flight feeds.
+- **Police and military alerts are untested in real use.** No police aircraft has been seen yet, so the alert has not fired in the wild. Please report what you see.
 - Police detection uses UK patterns. Edit `overhead.py` for other countries.
 - Data: [adsb.fi](https://adsb.fi) (personal, non-commercial use), adsb.lol, adsbdb.com. Check their terms.
