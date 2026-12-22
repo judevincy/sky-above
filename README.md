@@ -44,3 +44,6 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 - Alerts are sent at high priority so Android phones show them at once. If an Android phone still misses them, set the Home Assistant app to unrestricted battery use and turn off "sleeping apps" for it.
 - Police detection uses UK patterns. Edit `overhead.py` for other countries.
 - Data: [adsb.fi](https://adsb.fi) (personal, non-commercial use), adsb.lol, adsbdb.com. Check their terms.
+
+## Support
+If Sky Above is useful to you, you can [buy me a coffee](https://buymeacoffee.com/judev).
