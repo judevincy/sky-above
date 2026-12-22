@@ -44,7 +44,7 @@ On this page choose **Code > Download ZIP**, unzip it, and copy these three file
 |---|---|---|
 | `flight_tracker/overhead.py` | `/config/flight_tracker/overhead.py` | Fetches the aircraft |
 | `packages/overhead_flights.yaml` | `/config/packages/overhead_flights.yaml` | Sensors, range helper and alert automation |
-| `www/flight-radar/flight-radar-card.js` | `/config/www/flight-radar/flight-radar-card.js` | The radar card |
+| `dist/flight-radar-card.js` | `/config/www/flight-radar/flight-radar-card.js` | The radar card (skip this row if you install the card with HACS, see step 4) |
 
 ### 2. Switch on packages
 Add this to `configuration.yaml`. If you already have a `homeassistant:` block, add only the `packages:` line inside it. If you already load packages from another folder, put `overhead_flights.yaml` there instead.
@@ -71,9 +71,9 @@ recorder:
 The alert step (5) can be done now or later. Until you do it, Home Assistant may report that the `notify.mobile_app_YOUR_PHONE` action does not exist.
 
 ### 4. Add the card
-1. Go to **Settings > Dashboards**, open the **⋮** menu, choose **Resources** and add:
-   - URL: `/local/flight-radar/flight-radar-card.js`
-   - Type: **JavaScript module**
+1. Install the card, either way:
+   - **HACS (recommended):** in HACS open the **⋮** menu, choose **Custom repositories**, add `https://github.com/judevincy/sky-above` with type **Dashboard** (called **Lovelace** in older versions), then download **Sky Above**. HACS adds the resource for you. HACS installs only the card, so the files in step 1 (`overhead.py` and the package) still need copying by hand.
+   - **Manual:** go to **Settings > Dashboards**, open the **⋮** menu, choose **Resources** and add URL `/local/flight-radar/flight-radar-card.js` with type **JavaScript module**.
 2. In **Settings > Dashboards**, add a new dashboard from scratch with the URL `sky-above`.
 3. Open it, edit the view, set **View type** to **Panel (single card)** and the view URL to `radar`.
 4. Add a **Manual** card:
@@ -156,7 +156,7 @@ map: false                        # optional, removes the map and its button
 | No alerts | The phone test in step 5b works, the automation is on, and the range is 14 miles or more |
 
 ## Updating
-Copy the new files over the old ones. Re-apply your notify action if you replaced the package file. Restart, then change the resource URL to `/local/flight-radar/flight-radar-card.js?v=2` (raise the number each time) so browsers load the new card.
+If you installed the card with HACS, update it from HACS. Copy the other new files over the old ones. Re-apply your notify action if you replaced the package file. Restart. For a manual card install, change the resource URL to `/local/flight-radar/flight-radar-card.js?v=2` (raise the number each time) so browsers load the new card.
 
 ## Removing
 Delete the dashboard and the resource, delete the three files (and `cache.json` and `last.json` in `/config/flight_tracker`), then restart. Remove the recorder and notify lines if you added them.
