@@ -4,6 +4,8 @@ A live "planes over my house" radar for Home Assistant. No accounts or API keys.
 
 Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 
+![Sky Above radar with map layer, 58 mile range](docs/screenshot.png)
+
 ## Features
 - Radar and flight list: airline, private, military, police, air ambulance
 - Range buttons (7, 14, 29, 58 miles), plus mouse-wheel and pinch zoom (double-click to reset)
