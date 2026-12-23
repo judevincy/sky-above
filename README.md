@@ -172,7 +172,7 @@ Left: a police helicopter alert (22 Dec 2026). Right: a military aircraft alert 
 
 ## Notes
 - Home position is read from `zone.home` and rounded to about 1 km before it is sent to the flight feeds.
-- **Police alerts are confirmed working.** On 22 Dec 2026 a real police helicopter (NPAS UKP41) triggered the alert and it showed up on an Android phone, as in the pictures under "Alert example". A test notification also reached an iPhone SE. Please report what you see. Military alerts work too: on 23 Dec 2026 an Irish Air Corps Pilatus PC-12 (IRL283) triggered one.
+- **Police alerts are confirmed working.** On 22 Dec 2026 a real police helicopter (NPAS UKP41) triggered the alert and it showed up on an Android phone, as in the pictures under "Alert example". Please report what you see. Military alerts work too: on 23 Dec 2026 an Irish Air Corps Pilatus PC-12 (IRL283) triggered one.
 - Alerts are sent at high priority so Android phones show them at once.
 - The card loads its fonts from Google Fonts.
 - Police detection uses UK patterns. Edit `overhead.py` for other countries.
