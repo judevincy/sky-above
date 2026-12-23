@@ -166,11 +166,13 @@ If you installed the card with HACS, update it from HACS. Copy the other new fil
 Delete the dashboard and the resource, delete the three files (and `cache.json` and `last.json` in `/config/flight_tracker`), then restart. Remove the recorder and notify lines if you added them.
 
 ## Alert example
-<img src="docs/alert-s24.jpg" alt="Phone notification: Police helicopter overhead, UKP41, 13.9 miles away" width="420">
+<img src="docs/alert-s24.jpg" alt="Phone notification: Police helicopter overhead, UKP41, 13.9 miles away" width="400"> <img src="docs/alert-military-s24.jpg" alt="Phone notification: Military aircraft overhead, IRL283 Irish Air Corps, 13.1 miles away" width="400">
+
+Left: a police helicopter alert (22 Dec 2026). Right: a military aircraft alert (23 Dec 2026).
 
 ## Notes
 - Home position is read from `zone.home` and rounded to about 1 km before it is sent to the flight feeds.
-- **Police alerts are confirmed working.** On 22 Dec 2026 a real police helicopter (NPAS UKP41) triggered the alert and it showed up on an Android phone, as in the picture under "Alert example". A test notification also reached an iPhone SE. Please report what you see.
+- **Police alerts are confirmed working.** On 22 Dec 2026 a real police helicopter (NPAS UKP41) triggered the alert and it showed up on an Android phone, as in the pictures under "Alert example". A test notification also reached an iPhone SE. Please report what you see. Military alerts work too: on 23 Dec 2026 an Irish Air Corps Pilatus PC-12 (IRL283) triggered one.
 - Alerts are sent at high priority so Android phones show them at once.
 - The card loads its fonts from Google Fonts.
 - Police detection uses UK patterns. Edit `overhead.py` for other countries.
