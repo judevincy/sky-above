@@ -54,7 +54,7 @@ On this page choose **Code > Download ZIP**, unzip it, and copy these three file
 | `dist/flight-radar-card.js` | `/config/www/flight-radar/flight-radar-card.js` | The radar card (skip this row if you install the card with HACS, see step 4) |
 
 ### 2. Switch on packages
-Add this to `configuration.yaml`. If you already have a `homeassistant:` block, add only the `packages:` line inside it. If you already load packages from another folder, put `overhead_flights.yaml` there instead.
+Add this to `configuration.yaml`. If you have no `homeassistant:` section yet, which is common, add both lines as they are, at the left edge on their own lines. The second line is indented by two spaces (spaces, not Tab). If you already have a `homeassistant:` block, add only the `packages:` line inside it, because only one `homeassistant:` section is allowed. If you already load packages from another folder, put `overhead_flights.yaml` there instead.
 
 ```yaml
 homeassistant:
