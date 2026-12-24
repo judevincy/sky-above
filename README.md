@@ -32,6 +32,13 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 
 Allow about 15 minutes. Steps 1 to 4 give you the radar. Step 5 adds phone alerts.
 
+> **Installed with HACS?** HACS only installs the radar card. You still need to:
+> 1. Copy `flight_tracker/overhead.py` and `packages/overhead_flights.yaml` into your config folder (step 1, skip the card row).
+> 2. Switch on packages (step 2) and restart (step 3).
+> 3. Add the card to a dashboard (step 4, the HACS install is already done).
+>
+> Without the two files, the card has no data to show.
+
 ### Before you start
 - Home Assistant with administrator access, and a way to edit files in the config folder (File editor, Studio Code Server or Samba share add-on).
 - Your home location set in **Settings > System > General** (the radar is centred on `zone.home`).
