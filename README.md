@@ -2,7 +2,7 @@
 
 # ✈️ Sky Above
 
-[<img src="docs/buymeacoffee.png" alt="Buy me a coffee" width="220">](https://buymeacoffee.com/judev)
+[<img src="https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=%E2%98%95&slug=Judev&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff" alt="Buy me a coffee" width="220">](https://buymeacoffee.com/judev)
 
 **A live radar of the planes over your house.**<br>
 Airline, private, military and police aircraft on one Home Assistant card. No accounts or API keys.
