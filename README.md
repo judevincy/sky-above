@@ -23,7 +23,7 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 - Radar and flight list: airline, private, military, police, air ambulance
 - Range buttons (7, 14, 29, 58 miles), plus mouse-wheel and pinch zoom (double-click to reset)
 - Tap a plane for details and a live map link
-- Compass mode (needs HTTPS and a phone with a compass)
+- Compass mode (needs an `https://` address and a phone with a compass; everything else works over a plain local `http://` address)
 - Map layer under the radar (OpenStreetMap tiles), with a MAP ON/OFF button. Set `map: false` in the card config to disable it; the tile server sees your area to about 1 km
 - Compact phone layout
 - Phone alerts for police or military aircraft within 14 miles (with the range at 14 miles or more)
@@ -142,7 +142,7 @@ notify:
 | Zoom | Mouse wheel or pinch. Double-click to reset |
 | Aircraft details | Tap a plane or a list entry, then **Live map** for its track |
 | Map layer | **MAP ON/OFF** button, remembered per browser |
-| Compass mode | **COMPASS** button. Needs an `https://` address and a phone with a compass |
+| Compass mode | **COMPASS** button. Needs an `https://` address (Nabu Casa, a Cloudflare tunnel, DuckDNS and similar all work) and a phone with a compass. On a local `http://` address the radar works but the button explains that it needs https. Tested on Android over https |
 
 Card options:
 
@@ -182,7 +182,13 @@ Left: a police helicopter alert (22 Dec 2026). Right: a military aircraft alert 
 - **Police alerts are confirmed working.** On 22 Dec 2026 a real police helicopter (NPAS UKP41) triggered the alert and it showed up on an Android phone, as in the pictures under "Alert example". Please report what you see. Military alerts work too: on 23 Dec 2026 an Irish Air Corps Pilatus PC-12 (IRL283) triggered one.
 - Alerts are sent at high priority so Android phones show them at once.
 - The card loads its fonts from Google Fonts.
-- Police detection uses UK patterns. Edit `overhead.py` for other countries.
+- Police detection uses UK patterns. For other countries, edit the `classify` function in `/config/flight_tracker/overhead.py`. This line marks an aircraft as police if its registration starts with `G-POL`, its callsign starts with `UKP` or `NPAS`, or its owner name contains "police":
+
+  ```python
+  if reg.startswith("G-POL") or call.startswith(("UKP", "NPAS")) or "police" in low:
+  ```
+
+  Tap a police helicopter in the radar list to see its registration, callsign and owner, then add what you see (for example another callsign prefix inside the brackets, or another word to match in the owner name). No restart is needed, because the script runs again on every refresh. The ambulance rule on the next line works the same way. Military detection uses a flag in the data and is not country specific.
 - Data: [adsb.fi](https://adsb.fi) (personal, non-commercial use), adsb.lol, adsbdb.com. Check their terms.
 
 ## Support
