@@ -65,6 +65,21 @@ class EmergencyFlagTests(unittest.TestCase):
         self.assertEqual(flights[0]["squawk"], "7700")
 
 
+class ClassifyTests(unittest.TestCase):
+    def test_airline_callsign_without_route_is_airline(self):
+        for call in ("SHT6U", "EZY31XA", "KLM89A", "BAW123"):
+            self.assertEqual(overhead.classify("G-XXXX", call, "", 0, ""), "airline", call)
+
+    def test_registration_callsign_stays_private(self):
+        for call in ("G-ABCD", "N123AB", ""):
+            self.assertEqual(overhead.classify("", call, "", 0, ""), "private", call)
+
+    def test_police_military_ambulance_win_over_airline_pattern(self):
+        self.assertEqual(overhead.classify("", "UKP41", "", 0, ""), "police")
+        self.assertEqual(overhead.classify("", "RRR1234", "", 1, ""), "military")
+        self.assertEqual(overhead.classify("", "HLE12", "", 0, ""), "ambulance")
+
+
 class PauseTests(unittest.TestCase):
     def test_no_pause_for_first_two_failures(self):
         st = {}

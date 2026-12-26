@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Sky Above: aircraft near home as one JSON object. Usage: overhead.py LAT LON RADIUS_NM"""
-import json, math, os, sys, time, urllib.error, urllib.parse, urllib.request
+import json, math, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 UA = "home-flight-tracker/1.0"
@@ -141,6 +141,9 @@ def is_heli(p, info):
             or "copter" in (p.get("desc") or "").lower())
 
 
+AIRLINE_CALL = re.compile(r"^[A-Z]{3}[0-9]{1,4}[A-Z]{0,2}$")
+
+
 def classify(reg, call, owner, flags, airline):
     reg, call, low = reg.upper(), call.upper(), owner.lower()
     if reg.startswith("G-POL") or call.startswith(("UKP", "NPAS")) or "police" in low:
@@ -149,7 +152,8 @@ def classify(reg, call, owner, flags, airline):
         return "ambulance"
     if flags & 1:
         return "military"
-    return "airline" if airline else "private"
+    # Airline callsigns look like BAW123 or EZY31XA. Use that when the route lookup has no airline.
+    return "airline" if airline or AIRLINE_CALL.match(call) else "private"
 
 
 def plausible(lat, lon, o, d):
@@ -207,7 +211,7 @@ def build(items, home_lat, home_lon, nm, cache, now):
             "reg": reg, "kind": kind, "who": airline or owner or "Owner not shared",
             "owner": owner, "type": p.get("desc") or info.get("type") or p.get("t") or "",
             "heli": is_heli(p, info),
-            "dest": (t.get("municipality") or t.get("name")) if ok else "Destination not shared",
+            "dest": (t.get("municipality") or t.get("name")) if ok else "Route not in database",
             "dest_code": (t.get("iata_code") or t.get("icao_code") or "") if ok else "",
             "origin": (o.get("municipality") or o.get("name") or "") if ok else "",
             "origin_code": (o.get("iata_code") or o.get("icao_code") or "") if ok else "",
