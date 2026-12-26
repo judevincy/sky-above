@@ -26,8 +26,8 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 - Compass mode (needs an `https://` address and a phone with a compass; everything else works over a plain local `http://` address)
 - Map layer under the radar (OpenStreetMap tiles), with a MAP ON/OFF button. Set `map: false` in the card config to disable it; the tile server sees your area to about 1 km
 - Compact phone layout
-- Phone alerts for police or military aircraft within 14 miles (with the range at 14 miles or more)
-- Opt-in phone alert for emergency-squawk aircraft (7700/7500) within 14 miles; radio failure (7600) available separately
+- Phone alerts for police or military aircraft within an alert distance you set (14 miles by default; the radar range must be at least that large)
+- Opt-in phone alert for emergency-squawk aircraft (7700/7500) within the same alert distance; radio failure (7600) available separately
 
 ## Install
 
@@ -127,15 +127,15 @@ notify:
 **d. Restart Home Assistant**, then check that **Sky Above - police or military aircraft alert** is listed and on under **Settings > Automations & scenes**.
 
 **How alerts behave**
-- They fire when a police or military aircraft comes within 14 miles.
-- The radar range must be **14 miles or more**. At 7 miles the sensor only holds aircraft about 7 miles out, so alerts only cover that distance.
+- They fire when a police or military aircraft comes within the **alert distance**. The default is 14 miles. To change it (for example to 1 mile for helicopters you can actually see), set the helper **Sky Above alert distance** (`input_number.sky_above_alert_miles`) in **Settings > Devices & services > Helpers**, or on any dashboard.
+- The radar range must be **at least the alert distance**. With the default of 14 miles, a 7 mile radar range means the sensor only holds aircraft about 7 miles out, so alerts only cover that distance.
 - At most one alert every 10 minutes.
 - **Don't rely on them for safety or security.** Aircraft position data is not authenticated, so anyone transmitting a callsign such as `NPAS99` would show up as police. Don't connect locks, alarms or other automations to these alerts.
 - Tapping the alert opens `/sky-above/radar`. If your dashboard has a different URL, change `url` and `clickAction` in the package.
 - Running the automation by hand will not send a test, because there is no aircraft to report. Use the test in step b.
 
 **Emergency-squawk alert (opt-in)**
-- A separate automation, **Sky Above - emergency aircraft alert**, fires when an aircraft squawking **7700** (general emergency) or **7500** (hijack) comes within 14 miles, or when the feed marks a flight as an emergency.
+- A separate automation, **Sky Above - emergency aircraft alert**, fires when an aircraft squawking **7700** (general emergency) or **7500** (hijack) comes within the alert distance, or when the feed marks a flight as an emergency.
 - **7600** (radio failure) is common enough to be noisy, so it has its own sensor, `binary_sensor.radio_failure_aircraft_overhead`, and is left out of the alert by default. To include it, add that sensor to the automation's trigger list.
 - Squawk codes carry no authentication, just like the position data above, so never wire this alert to locks, alarms or anything safety-critical.
 
@@ -144,7 +144,8 @@ notify:
 ## Using the card
 | Feature | How |
 |---|---|
-| Range | 7, 14, 29 and 58 mile buttons |
+| Range | 7, 14, 29 and 58 mile buttons. The last one you picked is remembered per browser |
+| Filter | Click **Airline**, **Private**, **Military** or **Police** at the top to show only that type on the radar and in the list. Click it again, or **In the sky**, to show everything. Remembered per browser |
 | Zoom | Mouse wheel or pinch. Double-click to reset |
 | Aircraft details | Tap a plane or a list entry, then **Live map** for its track |
 | Map layer | **MAP ON/OFF** button, remembered per browser |
@@ -167,7 +168,7 @@ map: false                        # optional, removes the map and its button
 | `No live data` | Home Assistant can reach `opendata.adsb.fi` and `api.adsb.lol` |
 | No range buttons | `input_number.sky_above_radius` exists. It comes from the package |
 | No aircraft | Select a larger range, and check your home location |
-| No alerts | The phone test in step 5b works, the automation is on, and the range is 14 miles or more |
+| No alerts | The phone test in step 5b works, the automation is on, and the radar range is at least the alert distance (14 miles by default) |
 
 ## Sharing screenshots
 The radar is centred on your home. A zoomed-in screenshot, especially with the map layer on, can show where you live. Use a wide range (58 miles), or turn the map off, before you share one.
