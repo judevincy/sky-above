@@ -8,6 +8,16 @@ input_number:
     step: 1
     unit_of_measurement: nmi
     icon: mdi:radar
+  sky_above_alert_miles:
+    name: Sky Above alert distance
+    # Alerts fire when an aircraft is closer than this. The radar range must be
+    # at least this big, because the sensor only sees aircraft inside the range.
+    min: 1
+    max: 50
+    step: 1
+    initial: 14
+    unit_of_measurement: mi
+    icon: mdi:bell-ring
 
 command_line:
   - sensor:
@@ -34,12 +44,12 @@ template:
         unique_id: sky_above_military_overhead
         state: >-
           {{ (state_attr('sensor.flights_overhead','flights') or [])
-             | selectattr('kind','eq','military') | selectattr('miles','le',14) | list | count > 0 }}
+             | selectattr('kind','eq','military') | selectattr('miles','le',(states('input_number.sky_above_alert_miles') | float(14))) | list | count > 0 }}
       - name: Police Aircraft Overhead
         unique_id: sky_above_police_overhead
         state: >-
           {{ (state_attr('sensor.flights_overhead','flights') or [])
-             | selectattr('kind','eq','police') | selectattr('miles','le',14) | list | count > 0 }}
+             | selectattr('kind','eq','police') | selectattr('miles','le',(states('input_number.sky_above_alert_miles') | float(14))) | list | count > 0 }}
       # Emergency squawk 7500 (hijack) or 7700 (general emergency), or a flight
       # the feed itself marks as an emergency. 7600 (radio failure) is handled
       # by its own sensor below and left out here, so it stays off the alert.
@@ -47,7 +57,7 @@ template:
         unique_id: sky_above_emergency_overhead
         state: >-
           {{ (state_attr('sensor.flights_overhead','flights') or [])
-             | selectattr('emergency') | selectattr('miles','le',14)
+             | selectattr('emergency') | selectattr('miles','le',(states('input_number.sky_above_alert_miles') | float(14)))
              | rejectattr('squawk','eq','7600') | list | count > 0 }}
       # Squawk 7600 (radio failure) only. Common enough to be noisy, so it is a
       # separate sensor; add it to the alert trigger below if you want it.
@@ -55,7 +65,7 @@ template:
         unique_id: sky_above_radio_failure_overhead
         state: >-
           {{ (state_attr('sensor.flights_overhead','flights') or [])
-             | selectattr('squawk','eq','7600') | selectattr('miles','le',14) | list | count > 0 }}
+             | selectattr('squawk','eq','7600') | selectattr('miles','le',(states('input_number.sky_above_alert_miles') | float(14))) | list | count > 0 }}
 
 automation:
   - id: sky_above_police_military_alert
@@ -73,7 +83,7 @@ automation:
           kind: "{{ 'police' if 'police' in trigger.entity_id else 'military' }}"
           f: >-
             {{ (state_attr('sensor.flights_overhead','flights') or [])
-               | selectattr('kind','eq',kind) | selectattr('miles','le',14) | list | first | default(none) }}
+               | selectattr('kind','eq',kind) | selectattr('miles','le',(states('input_number.sky_above_alert_miles') | float(14))) | list | first | default(none) }}
       - condition: template
         value_template: "{{ f is mapping }}"
       - action: notify.mobile_app_YOUR_PHONE
@@ -110,7 +120,7 @@ automation:
       - variables:
           f: >-
             {{ (state_attr('sensor.flights_overhead','flights') or [])
-               | selectattr('emergency') | selectattr('miles','le',14)
+               | selectattr('emergency') | selectattr('miles','le',(states('input_number.sky_above_alert_miles') | float(14)))
                | rejectattr('squawk','eq','7600') | list | first | default(none) }}
           meaning: >-
             {{ {'7500': 'hijack', '7700': 'general emergency'}.get(f.squawk, 'emergency')
