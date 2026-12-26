@@ -27,6 +27,7 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 - Map layer under the radar (OpenStreetMap tiles), with a MAP ON/OFF button. Set `map: false` in the card config to disable it; the tile server sees your area to about 1 km
 - Compact phone layout
 - Phone alerts for police or military aircraft within 14 miles (with the range at 14 miles or more)
+- Opt-in phone alert for emergency-squawk aircraft (7700/7500) within 14 miles; radio failure (7600) available separately
 
 ## Install
 
@@ -132,6 +133,11 @@ notify:
 - **Don't rely on them for safety or security.** Aircraft position data is not authenticated, so anyone transmitting a callsign such as `NPAS99` would show up as police. Don't connect locks, alarms or other automations to these alerts.
 - Tapping the alert opens `/sky-above/radar`. If your dashboard has a different URL, change `url` and `clickAction` in the package.
 - Running the automation by hand will not send a test, because there is no aircraft to report. Use the test in step b.
+
+**Emergency-squawk alert (opt-in)**
+- A separate automation, **Sky Above - emergency aircraft alert**, fires when an aircraft squawking **7700** (general emergency) or **7500** (hijack) comes within 14 miles, or when the feed marks a flight as an emergency.
+- **7600** (radio failure) is common enough to be noisy, so it has its own sensor, `binary_sensor.radio_failure_aircraft_overhead`, and is left out of the alert by default. To include it, add that sensor to the automation's trigger list.
+- Squawk codes carry no authentication, just like the position data above, so never wire this alert to locks, alarms or anything safety-critical.
 
 **Android phones that miss alerts:** set the Home Assistant app to unrestricted battery use and turn off "sleeping apps" for it.
 

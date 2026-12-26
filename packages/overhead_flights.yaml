@@ -40,6 +40,22 @@ template:
         state: >-
           {{ (state_attr('sensor.flights_overhead','flights') or [])
              | selectattr('kind','eq','police') | selectattr('miles','le',14) | list | count > 0 }}
+      # Emergency squawk 7500 (hijack) or 7700 (general emergency), or a flight
+      # the feed itself marks as an emergency. 7600 (radio failure) is handled
+      # by its own sensor below and left out here, so it stays off the alert.
+      - name: Emergency Aircraft Overhead
+        unique_id: sky_above_emergency_overhead
+        state: >-
+          {{ (state_attr('sensor.flights_overhead','flights') or [])
+             | selectattr('emergency') | selectattr('miles','le',14)
+             | rejectattr('squawk','eq','7600') | list | count > 0 }}
+      # Squawk 7600 (radio failure) only. Common enough to be noisy, so it is a
+      # separate sensor; add it to the alert trigger below if you want it.
+      - name: Radio Failure Aircraft Overhead
+        unique_id: sky_above_radio_failure_overhead
+        state: >-
+          {{ (state_attr('sensor.flights_overhead','flights') or [])
+             | selectattr('squawk','eq','7600') | selectattr('miles','le',14) | list | count > 0 }}
 
 automation:
   - id: sky_above_police_military_alert
@@ -65,6 +81,48 @@ automation:
           title: "{{ kind | title }} {{ 'helicopter' if f.heli else 'aircraft' }} overhead"
           message: >-
             {{ f.flight }}, {{ f.who }}. {{ f.type or 'Type unknown' }}.
+            {{ f.miles }} miles away,
+            {{ '{:,}'.format(f.alt_ft) ~ ' ft' if f.alt_ft is number else 'height unknown' }},
+            {{ f.mph ~ ' mph' if f.mph is number else 'speed unknown' }}.
+          data:
+            url: /sky-above/radar
+            clickAction: /sky-above/radar
+            image: "{{ f.photo }}"
+            ttl: 0
+            priority: high
+      - delay:
+          minutes: 10
+
+  # Opt-in emergency-squawk alert. Defaults to 7700/7500 (and feed-flagged
+  # emergencies) via binary_sensor.emergency_aircraft_overhead. To also alert
+  # on 7600 radio failure, add binary_sensor.radio_failure_aircraft_overhead
+  # to the trigger list below.
+  - id: sky_above_emergency_alert
+    alias: Sky Above - emergency aircraft alert
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id:
+          - binary_sensor.emergency_aircraft_overhead
+        from: "off"
+        to: "on"
+    actions:
+      - variables:
+          f: >-
+            {{ (state_attr('sensor.flights_overhead','flights') or [])
+               | selectattr('emergency') | selectattr('miles','le',14)
+               | rejectattr('squawk','eq','7600') | list | first | default(none) }}
+          meaning: >-
+            {{ {'7500': 'hijack', '7700': 'general emergency'}.get(f.squawk, 'emergency')
+               if f is mapping else 'emergency' }}
+      - condition: template
+        value_template: "{{ f is mapping }}"
+      - action: notify.mobile_app_YOUR_PHONE
+        data:
+          title: "Emergency {{ 'helicopter' if f.heli else 'aircraft' }} overhead"
+          message: >-
+            {{ f.flight }}, {{ f.who }}. {{ f.type or 'Type unknown' }}.
+            Squawk {{ f.squawk or 'none' }} ({{ meaning }}).
             {{ f.miles }} miles away,
             {{ '{:,}'.format(f.alt_ft) ~ ' ft' if f.alt_ft is number else 'height unknown' }},
             {{ f.mph ~ ' mph' if f.mph is number else 'speed unknown' }}.
