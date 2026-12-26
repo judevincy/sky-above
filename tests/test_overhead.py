@@ -65,5 +65,25 @@ class EmergencyFlagTests(unittest.TestCase):
         self.assertEqual(flights[0]["squawk"], "7700")
 
 
+class PauseTests(unittest.TestCase):
+    def test_no_pause_for_first_two_failures(self):
+        st = {}
+        for _ in range(2):
+            st = overhead.next_pause(st, False, 1000)
+            self.assertEqual(st["until"], 1000)
+
+    def test_pause_grows_and_caps_at_five_minutes(self):
+        st = {}
+        waits = []
+        for _ in range(9):
+            st = overhead.next_pause(st, False, 1000)
+            waits.append(st["until"] - 1000)
+        self.assertEqual(waits, [0, 0, 30, 60, 120, 240, 300, 300, 300])
+
+    def test_success_resets(self):
+        st = overhead.next_pause({"fails": 5, "until": 5000}, True, 1000)
+        self.assertEqual(st, {"fails": 0, "until": 0})
+
+
 if __name__ == "__main__":
     unittest.main()

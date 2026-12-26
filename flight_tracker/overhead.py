@@ -8,6 +8,7 @@ TIMEOUT = 6
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "cache.json")
 LAST = os.path.join(HERE, "last.json")
+PAUSE = os.path.join(HERE, "backoff.json")
 FI = "https://opendata.adsb.fi/api/v2/lat/{}/lon/{}/dist/{}"
 LOL = "https://api.adsb.lol/v2/lat/{}/lon/{}/dist/{}"
 DB = "https://api.adsbdb.com/v0/{}/{}"
@@ -83,6 +84,15 @@ def feed(lat, lon, nm):
         except Exception as e:
             errors.append(type(e).__name__)
     return None, "No live data ({})".format(", ".join(errors))
+
+
+def next_pause(state, ok, now):
+    """Fetch pause after repeated feed failures: none for 2 failures in a row, then 30 s, doubling to 5 min."""
+    if ok:
+        return {"fails": 0, "until": 0}
+    fails = int(state.get("fails", 0)) + 1
+    wait = 0 if fails < 3 else min(300, 30 * 2 ** (fails - 3))
+    return {"fails": fails, "until": now + wait}
 
 
 def dist_nm(a, b, c, d):
@@ -231,7 +241,15 @@ def main():
     nm = int(nm) if nm == int(nm) else nm
     now = time.time()
     # only a rounded position (within about 1 km) leaves the house
-    items, error = feed(round(lat, 2), round(lon, 2), nm)
+    pause = load(PAUSE, {})
+    if pause.get("until", 0) > now:
+        items, error = None, "Feed unreachable, paused for {} s".format(int(pause["until"] - now) + 1)
+    else:
+        items, error = feed(round(lat, 2), round(lon, 2), nm)
+        try:
+            save(PAUSE, next_pause(pause, items is not None, now))
+        except OSError:
+            pass
     if items is None:
         last = load(LAST, None)
         if last and now - last["t"] <= 150:
