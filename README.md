@@ -111,7 +111,7 @@ data:
     priority: high
 ```
 
-**c. Put the name in the package.** In `/config/packages/overhead_flights.yaml`, replace `notify.mobile_app_YOUR_PHONE` with your action.
+**c. Put the name in the package.** In `/config/packages/overhead_flights.yaml`, replace `notify.mobile_app_YOUR_PHONE` with your action. It appears **twice**, once in the police/military alert and once in the emergency alert, so change both.
 
 **More than one phone?** Create a group in `configuration.yaml`, then use `notify.my_phones` in the package. If you already have a `notify:` block, add the group to it.
 
