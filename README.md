@@ -148,6 +148,7 @@ notify:
 | Filter | Click **Airline**, **Private**, **Military** or **Police** at the top to show only that type on the radar and in the list. Click it again, or **In the sky**, to show everything. Remembered per browser |
 | Zoom | Mouse wheel or pinch. Double-click to reset |
 | Aircraft details | Tap a plane or a list entry, then **Live map** for its track |
+| Alert distance | **ALERT − / +** in the card header sets `input_number.sky_above_alert_miles`. A dashed pink ring on the radar shows the distance. Needs the package from this repo, because the card only shows the control when that helper exists |
 | Map layer | **MAP ON/OFF** button, remembered per browser |
 | Compass mode | **COMPASS** button. Needs an `https://` address (Nabu Casa, a Cloudflare tunnel, DuckDNS and similar all work) and a phone with a compass. On a local `http://` address the radar works but the button explains that it needs https. Tested on Android over https |
 

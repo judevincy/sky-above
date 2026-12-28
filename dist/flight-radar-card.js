@@ -26,6 +26,11 @@ h1{margin:0;font:900 26px Orbitron,sans-serif;letter-spacing:3px;text-shadow:0 0
 .chip[data-kind]{cursor:pointer;border:0}
 .chip[data-kind].on{background:var(--c);color:#0a0118}
 .chip[data-kind].dim{opacity:.55}
+.alertset{display:flex;gap:4px;align-items:center;font:12px "Share Tech Mono",monospace;color:var(--pk)}
+.alertset button{cursor:pointer;border:0;clip-path:${CUT};background:#10021f;color:var(--pk);padding:4px 9px;font:700 12px Orbitron,sans-serif}
+.alertset b{font:700 12px Orbitron,sans-serif;color:var(--pk);min-width:44px;text-align:center}
+.ring.alert{border:2px dashed var(--pk);box-shadow:0 0 10px var(--pk)}
+.ring.alert span{color:var(--pk);opacity:1;top:auto;bottom:-1px}
 .range{display:flex;gap:6px;align-items:center;font:12px "Share Tech Mono",monospace;color:var(--cy)}
 .range button{cursor:pointer;border:0;clip-path:${CUT};background:#10021f;color:var(--cy);padding:6px 10px;font:700 12px Orbitron,sans-serif}
 .range button.on{background:var(--cy);color:#0a0118}
@@ -113,6 +118,8 @@ class FlightRadarCard extends HTMLElement {
     this._hass = hass;
     const range = hass.states["input_number.sky_above_radius"];
     this._range = range ? Number(range.state) : null;
+    const al = hass.states["input_number.sky_above_alert_miles"];
+    this._alert = al && !isNaN(Number(al.state)) ? { v: Number(al.state), min: Number(al.attributes.min) || 1, max: Number(al.attributes.max) || 50 } : null;
     if (this._range !== null && !this._restored) {
       // restore the range this browser used last time
       this._restored = true;
@@ -122,7 +129,7 @@ class FlightRadarCard extends HTMLElement {
     }
     const st = hass.states[this._config.entity];
     const a = st ? st.attributes : {};
-    const key = st ? `${a.updated}|${a.error}|${st.state}|${this._range}` : "missing";
+    const key = st ? `${a.updated}|${a.error}|${st.state}|${this._range}|${this._alert ? this._alert.v : ""}` : "missing";
     if (key === this._seen) return;
     this._seen = key;
     this._build();
@@ -155,6 +162,8 @@ class FlightRadarCard extends HTMLElement {
       if (e.target.closest(".maptog")) return this._mapToggle();
       if (e.target.closest(".compass")) return this._compass(!this._onTurn);
       if (e.target.closest(".close")) return this._select(null);
+      const bump = e.target.closest("[data-alert]");
+      if (bump) return this._bumpAlert(Number(bump.dataset.alert));
       const kind = e.target.closest("[data-kind]");
       if (kind) return this._setFilter(kind.dataset.kind);
       const hit = e.target.closest("[data-hex]");
@@ -300,6 +309,16 @@ class FlightRadarCard extends HTMLElement {
   disconnectedCallback() {
     if (this._onTurn) this._compass(false);
   }
+  // Alert distance: the aircraft alerts fire inside this many miles. Stored in input_number.sky_above_alert_miles.
+  _bumpAlert(d) {
+    const a = this._alert;
+    if (!a) return;
+    const v = Math.max(a.min, Math.min(a.max, a.v + d));
+    if (v === a.v) return;
+    this._alert = { ...a, v };
+    this._hass.callService("input_number", "set_value", { entity_id: "input_number.sky_above_alert_miles", value: v });
+    if (this._a) this._draw(this._a);
+  }
   // Filter by type: click a chip to show only that type, click it again (or "In the sky") to show all.
   _setFilter(kind) {
     this._filter = kind === "all" || kind === this._filter ? null : kind;
@@ -365,12 +384,14 @@ class FlightRadarCard extends HTMLElement {
     $("header").innerHTML = `<h1>${esc(this._config.title)}</h1><span class="live"><i></i>LIVE</span><span class="tag">AIRSPACE SCAN // ACTIVE</span>
       <span class="chips">${chip("In the sky", inRange.length, "--cy", "all")}${chip("Airline", counts.airline || 0, "--cy", "airline")}${chip("Private", counts.private || 0, "--ye", "private")}${chip("Military", counts.military || 0, "--pk", "military")}${chip("Police", counts.police || 0, "--bl", "police")}${counts.ambulance ? chip("Ambulance", counts.ambulance, "--gn", "ambulance") : ""}</span>
       ${this._range === null ? "" : `<span class="range">RANGE ${[6, 12, 25, 50].map((n) => `<button data-nm="${n}" class="${Math.abs(n * 1.15078 - max) < max * 0.08 ? "on" : ""}">${Math.round(n * 1.15078)} mi</button>`).join("")}${[6, 12, 25, 50].some((n) => Math.abs(n * 1.15078 - max) < max * 0.08) ? "" : `<b class="view">${max < 10 ? max.toFixed(1) : Math.round(max)} mi</b>`}</span>`}
+      ${this._alert ? `<span class="alertset" title="Alerts fire for police, military and emergency aircraft inside this distance">ALERT<button data-alert="-1" aria-label="Alert distance down">−</button><b>${this._alert.v} mi</b><button data-alert="1" aria-label="Alert distance up">+</button></span>` : ""}
       ${a.error ? `<span class="error">${esc(a.error)}</span>` : ""}`;
     if (this._lastMax !== undefined && Math.abs(this._lastMax - max) > 0.001) this._snap();
     this._lastMax = max;
     this._drawMap(max);
     for (const b of this.shadowRoot.querySelectorAll(".range button")) b.onclick = () => { this._view = Number(b.dataset.nm) * 1.15078; this._rangeReq = 0; this._setRange(Number(b.dataset.nm)); this._redraw(); };
-    $(".rings").innerHTML = [1, 2, 3, 4].map((i) => `<div class="ring" style="inset:${50 - i * 12.5}%"><span>${(max * i / 4).toFixed(i === 4 ? 0 : 1)} mi</span></div>`).join("");
+    $(".rings").innerHTML = [1, 2, 3, 4].map((i) => `<div class="ring" style="inset:${50 - i * 12.5}%"><span>${(max * i / 4).toFixed(i === 4 ? 0 : 1)} mi</span></div>`).join("")
+      + (this._alert && this._alert.v <= max ? `<div class="ring alert" style="inset:${50 - this._alert.v / max * 50}%"><span>ALERT ${this._alert.v} mi</span></div>` : "");
     const color = (k) => `var(--${{ airline: "cy", private: "ye", military: "pk", police: "bl", ambulance: "gn" }[k] || "ye"})`;
     const live = new Set();
     for (const f of flights) {
