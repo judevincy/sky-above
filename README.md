@@ -32,6 +32,7 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 - **Notable aircraft** from the community [Plane-Alert list](https://github.com/sdr-enthusiasts/plane-alert-db) (about 17,700): warbirds, air ambulances, coastguard, display teams and more
 - Tap a plane for its photo, route and details
 - Range buttons (7, 14, 29, 58 miles), zoom, map layer and compass mode
+- Nine colour themes, all checked for readable text, one of them colour-blind safe
 - Everything is set up on screen. There are no files to copy
 
 ## New users: install
@@ -144,7 +145,9 @@ Automations can use the `sky_above.track` and `sky_above.untrack` actions.
 | Filters | Click a type at the top, such as **Private**, to show only that. Click more to add them, so **Private** and **Police** shows both. Click one again to drop it, or **In the sky** to show everything. Remembered per browser |
 | Charter / other | Company jets, charters and flying schools that use airline-style callsigns. They fly somewhere different each time, so free sources have no route for them and the card says "No public route". Private planes flying under their registration get the same wording |
 | Zoom | Mouse wheel or pinch. Double-click to reset |
-| Aircraft details | Tap a plane or a list entry to see its details, track it, or open the **Live map** |
+| Aircraft details | Tap a plane or a list entry to see its details, track it, or open it on the **Live map** or **Flightradar24** |
+| Themes | **THEME** button: Neon, Tokyo Night, Catppuccin, Dracula, Radar green, Amber, Night, Day, Colour-blind safe, or **Auto** to follow Home Assistant's light and dark mode. Remembered per browser |
+| Screen size | The radar and its buttons always fit the window, and the list scrolls. On a phone the list is below the radar. If two plane names would overlap, one is hidden until you tap that plane or zoom in |
 | Alert distance | **ALERT − / +** at the top sets how close an aircraft must come before you get an alert. A dashed pink ring shows it on the radar |
 | Map layer | **MAP ON/OFF** button, remembered per browser |
 | Compass mode | **COMPASS** button. Needs an `https://` address (Nabu Casa, a Cloudflare tunnel, DuckDNS and similar all work) and a phone with a compass. On a local `http://` address the radar works but the button explains that it needs https. Tested on Android over https |
@@ -155,7 +158,9 @@ Card options:
 type: custom:flight-radar-card
 entity: sensor.flights_overhead   # required
 title: SKY ABOVE                  # optional heading
+theme: tokyo                      # optional: neon (default), tokyo, catppuccin, dracula, green, amber, night, day, safe or auto
 map: false                        # optional, removes the map and its button
+fit: false                        # optional, stops the radar sizing itself to the window
 ```
 
 ## Troubleshooting

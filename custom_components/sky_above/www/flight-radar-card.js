@@ -8,9 +8,27 @@ const compass = (b) => ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(b
 const icon = (heli) => `<svg viewBox="0 0 24 24"><path d="${heli ? HELI : PLANE}"/></svg>`;
 const CUT = "polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)";
 
+// Colours: cy airline, ye private, pk military, bl police, gn ambulance, or notable and tracked, vi charter.
+// pg/pg2 page, pn panels, rd radar, tx/da/mu text, sw sweep, ln rings, mp map filter. look: neon, glow or flat.
+// Every text colour passes 4.5:1 on every background it is used on. tests/test_contrast.py checks that.
+// Catppuccin, Tokyo Night and Dracula are based on the palettes of those projects (MIT licence).
+// "Colour-blind safe" is based on the Okabe-Ito palette.
+const THEMES = {
+  neon: { name: "Neon", look: "neon", cy: "#00f0ff", ye: "#fcee0a", pk: "#ff5488", bl: "#7d94ff", gn: "#39ff14", or: "#ffb000", vi: "#c08bff", pg: "#0a0118", pg2: "#2a0838", pn: "#10021f", rd: "#07010f", tx: "#e8f9ff", da: "#a9c4d9", mu: "#8fa9c2", sw: "rgba(255,84,136,0.5)", ln: "rgba(0,240,255,.45)", mp: "invert(1) hue-rotate(180deg) saturate(.5) brightness(.85) contrast(1.05)" },
+  tokyo: { name: "Tokyo Night", look: "flat", cy: "#7dcfff", ye: "#e0af68", pk: "#f88499", bl: "#83a9f8", gn: "#9ece6a", or: "#ff9e64", vi: "#bb9af7", pg: "#16161e", pg2: "#1a1b26", pn: "#1f2230", rd: "#101118", tx: "#d5dcf8", da: "#a9b1d6", mu: "#9aa5ce", sw: "rgba(125,207,255,0.3)", ln: "rgba(125,207,255,.45)", mp: "invert(1) hue-rotate(180deg) saturate(.5) brightness(.85) contrast(1.05)" },
+  catppuccin: { name: "Catppuccin", look: "flat", cy: "#89dceb", ye: "#f9e2af", pk: "#f38ba8", bl: "#89b4fa", gn: "#a6e3a1", or: "#fab387", vi: "#cba6f7", pg: "#11111b", pg2: "#181825", pn: "#1e1e2e", rd: "#0c0c13", tx: "#cdd6f4", da: "#bac2de", mu: "#a6adc8", sw: "rgba(137,220,235,0.3)", ln: "rgba(137,220,235,.45)", mp: "invert(1) hue-rotate(180deg) saturate(.5) brightness(.85) contrast(1.05)" },
+  dracula: { name: "Dracula", look: "flat", cy: "#8be9fd", ye: "#f1fa8c", pk: "#ff9797", bl: "#a5b2f9", gn: "#50fa7b", or: "#ffb86c", vi: "#c9a6fa", pg: "#1e1f29", pg2: "#21222c", pn: "#282a36", rd: "#15161d", tx: "#f8f8f2", da: "#d5d7e0", mu: "#b6bad0", sw: "rgba(139,233,253,0.3)", ln: "rgba(139,233,253,.45)", mp: "invert(1) hue-rotate(180deg) saturate(.5) brightness(.85) contrast(1.05)" },
+  green: { name: "Radar green", look: "glow", cy: "#5dff8f", ye: "#d9e86a", pk: "#ff8f6b", bl: "#8fd3ff", gn: "#b6ffc9", or: "#ffc65c", vi: "#d9c2ff", pg: "#020a05", pg2: "#06200f", pn: "#04140a", rd: "#010703", tx: "#e4ffec", da: "#a5d6b4", mu: "#8dbd9b", sw: "rgba(93,255,143,0.3)", ln: "rgba(93,255,143,.45)", mp: "invert(1) grayscale(1) sepia(1) hue-rotate(75deg) saturate(1.6) brightness(.7)" },
+  amber: { name: "Amber", look: "glow", cy: "#ffb000", ye: "#ffe08a", pk: "#ff7d5c", bl: "#ffd0a0", gn: "#d8e07a", or: "#fff0c4", vi: "#e8b48c", pg: "#0d0701", pg2: "#1c1103", pn: "#150c02", rd: "#080400", tx: "#ffe9c2", da: "#e0b878", mu: "#c9a162", sw: "rgba(255,176,0,0.3)", ln: "rgba(255,176,0,.45)", mp: "invert(1) grayscale(1) sepia(1) saturate(1.8) brightness(.7)" },
+  night: { name: "Night", look: "flat", cy: "#7cc4e8", ye: "#e6cf7a", pk: "#f08c8c", bl: "#9db2f5", gn: "#8fd0a0", or: "#eeb36a", vi: "#c3aee8", pg: "#12181f", pg2: "#12181f", pn: "#1b242e", rd: "#0d1217", tx: "#e8edf2", da: "#a9c4d9", mu: "#93a5b8", sw: "rgba(124,196,232,0.3)", ln: "rgba(124,196,232,.45)", mp: "invert(1) hue-rotate(180deg) saturate(.5) brightness(.85) contrast(1.05)" },
+  day: { name: "Day", look: "flat", cy: "#0a638a", ye: "#765900", pk: "#ae223d", bl: "#2f4fc4", gn: "#1c6b36", or: "#8d4d0a", vi: "#6d3fb0", pg: "#f3f5f7", pg2: "#f3f5f7", pn: "#ffffff", rd: "#ffffff", tx: "#1a232c", da: "#46535f", mu: "#4f5c69", sw: "rgba(10,99,138,0.18)", ln: "rgba(10,99,138,.45)", mp: "saturate(.45) brightness(1.04)" },
+  safe: { name: "Colour-blind safe", look: "flat", cy: "#56b4e9", ye: "#f0e442", pk: "#e2904f", bl: "#ffffff", gn: "#42b797", or: "#e69f00", vi: "#d590b6", pg: "#101418", pg2: "#101418", pn: "#1a2026", rd: "#080b0e", tx: "#f2f5f7", da: "#c7d0d8", mu: "#a8b4be", sw: "rgba(86,180,233,0.3)", ln: "rgba(86,180,233,.45)", mp: "invert(1) hue-rotate(180deg) saturate(.5) brightness(.85) contrast(1.05)" },
+};
+const VARS = ["cy", "ye", "pk", "bl", "gn", "or", "vi", "pg", "pg2", "pn", "rd", "tx", "da", "mu", "sw", "ln", "mp"];
+
 const CSS = `
-:host{display:block;container-type:inline-size;--cy:#00f0ff;--ye:#fcee0a;--pk:#ff5488;--bl:#7d94ff;--gn:#39ff14;--or:#ffb000;--vi:#c08bff}
-.wrap{position:relative;overflow:hidden;box-sizing:border-box;padding:16px;min-height:100%;color:#e8f9ff;font-family:Rajdhani,sans-serif;background:linear-gradient(160deg,#0a0118,#2a0838)}
+:host{display:block;container-type:inline-size}
+.wrap{position:relative;overflow:hidden;box-sizing:border-box;padding:16px;min-height:100%;color:var(--tx);font-family:Rajdhani,sans-serif;background:linear-gradient(160deg,var(--pg),var(--pg2))}
 .wrap:before{content:"";position:absolute;left:-50%;right:-50%;bottom:0;height:35%;opacity:.22;pointer-events:none;background:linear-gradient(var(--pk) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,var(--cy) 1px,transparent 1px) 0 0/40px 40px;transform:perspective(300px) rotateX(60deg);transform-origin:bottom;animation:grid 3s linear infinite}
 .wrap:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.18) 2px 3px)}
 @keyframes grid{to{background-position:0 40px,0 0}}
@@ -26,70 +44,75 @@ h1{margin:0;font:900 26px Orbitron,sans-serif;letter-spacing:3px;text-shadow:0 0
 /* two fixed rows: title and controls, then the filters, so nothing jumps when a label comes or goes */
 .ctl{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-left:auto}
 .chips{display:flex;flex-wrap:wrap;gap:6px;width:100%}
-.chip,.badge{clip-path:${CUT};background:color-mix(in srgb,var(--c) 20%,#10021f);color:var(--c);padding:3px 10px;font:700 12px Orbitron,sans-serif;text-transform:uppercase}
+.chip,.badge{clip-path:${CUT};background:color-mix(in srgb,var(--c) 20%,var(--pn));color:var(--c);padding:3px 10px;font:700 12px Orbitron,sans-serif;text-transform:uppercase}
 .chip[data-kind]{cursor:pointer;border:0}
-.chip[data-kind].on{background:var(--c);color:#0a0118}
+.chip[data-kind].on{background:var(--c);color:var(--pg)}
 .chip[data-kind].dim{background:none}
 .alertset{display:flex;gap:4px;align-items:center;font:12px "Share Tech Mono",monospace;color:var(--pk)}
-.alertset button{cursor:pointer;border:0;clip-path:${CUT};background:#10021f;color:var(--pk);padding:4px 9px;font:700 12px Orbitron,sans-serif}
+.alertset button{cursor:pointer;border:0;clip-path:${CUT};background:var(--pn);color:var(--pk);padding:4px 9px;font:700 12px Orbitron,sans-serif}
 .alertset b{font:700 12px Orbitron,sans-serif;color:var(--pk);min-width:44px;text-align:center}
 .ring.alert{border:2px dashed var(--pk);box-shadow:0 0 10px var(--pk)}
-.ring.alert span{color:var(--pk);opacity:1;top:auto;bottom:-1px}
+.ring.alert span{color:var(--pk)}
 .range{display:flex;gap:6px;align-items:center;font:12px "Share Tech Mono",monospace;color:var(--cy)}
-.range button{cursor:pointer;border:0;clip-path:${CUT};background:#10021f;color:var(--cy);padding:6px 10px;font:700 12px Orbitron,sans-serif}
-.range button.on{background:var(--cy);color:#0a0118}
+.range button{cursor:pointer;border:0;clip-path:${CUT};background:var(--pn);color:var(--cy);padding:6px 10px;font:700 12px Orbitron,sans-serif}
+.range button.on{background:var(--cy);color:var(--pg)}
 .range .view{color:var(--ye);font:700 12px Orbitron,sans-serif}
 .flight,.blip svg,.blip b{cursor:pointer}
-.flight.sel{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,#0a0118)}
+.flight.sel{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,var(--pg))}
 .blip.sel{z-index:2}
-.blip.sel:before{content:"";position:absolute;width:34px;height:34px;left:-19px;top:-19px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 12px currentColor}
-.blip.sel b{font-size:14px;background:#0a0118;padding:0 4px}
-.pop{position:fixed;z-index:10;right:12px;bottom:12px;width:min(380px,calc(100vw - 24px));max-height:60vh;overflow:auto;box-sizing:border-box;padding:14px;background:#10021f;border:1px solid var(--c);box-shadow:0 0 18px var(--c);color:#e8f9ff;font-family:Rajdhani,sans-serif}
+.blip.sel:before{content:"";position:absolute;width:34px;height:34px;left:-19px;top:-19px;border:2px solid var(--tx);border-radius:50%;box-shadow:0 0 12px currentColor}
+.blip.sel b{font-size:14px;line-height:17px;outline:1px solid var(--c)}
+.pop{position:fixed;z-index:10;right:12px;bottom:12px;width:min(380px,calc(100vw - 24px));max-height:60vh;overflow:auto;box-sizing:border-box;padding:14px;background:var(--pn);border:1px solid var(--c);box-shadow:0 0 18px var(--c);color:var(--tx);font-family:Rajdhani,sans-serif}
 .pop[hidden]{display:none}
 .pop img{display:block;width:100%;max-height:180px;object-fit:cover;margin:8px 0}
-.pop .close{float:right;cursor:pointer;border:0;background:none;color:#fff;font-size:22px;padding:0 6px}
+.pop .close{float:right;cursor:pointer;border:0;background:none;color:var(--tx);font-size:22px;padding:0 6px}
 .pop dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0;font-size:15px}
-.pop dt{color:#8fa9c2}.pop dd{margin:0;font-weight:700}
-.pop a{display:block;text-align:center;padding:10px;background:var(--c);color:#0a0118;font:700 13px Orbitron,sans-serif;text-decoration:none}
-.pop .trk{display:grid;gap:6px;margin:8px 0}.pop .trk button{cursor:pointer;padding:9px;border:1px solid var(--or);background:none;color:var(--or);font:700 12px Orbitron,sans-serif}.pop .trk button.on{background:var(--or);color:#0a0118}.pop .trk button:disabled{opacity:.5}.pop .trk small{color:#8fa9c2;font-size:13px}.pop .trk .err{color:var(--pk)}
+.pop dt{color:var(--mu)}.pop dd{margin:0;font-weight:700}
+.pop a{display:block;text-align:center;padding:10px;background:var(--c);color:var(--pg);font:700 13px Orbitron,sans-serif;text-decoration:none}
+.pop .links{display:flex;gap:8px}.pop .links a{flex:1 1 auto;padding:8px 6px;font-size:12px}
+.pop .trk{display:grid;gap:6px;margin:8px 0}.pop .trk button{cursor:pointer;padding:9px;border:1px solid var(--or);background:none;color:var(--or);font:700 12px Orbitron,sans-serif}.pop .trk button.on{background:var(--or);color:var(--pg)}.pop .trk button:disabled{cursor:default;border-style:dashed}.pop .trk small{color:var(--mu);font-size:13px}.pop .trk .err{color:var(--pk)}
+.pop .themes{display:grid;gap:6px;margin-top:10px}.pop .themes button{display:flex;align-items:center;gap:10px;cursor:pointer;padding:8px 10px;border:1px solid var(--ln);background:none;color:var(--tx);font:700 16px Rajdhani,sans-serif;text-align:left}.pop .themes button.on{border:2px solid var(--cy);padding:7px 9px}.pop .themes i{flex:none;display:flex;border:1px solid var(--mu)}.pop .themes i span{width:14px;height:18px}.pop .themes small{margin-left:auto;color:var(--mu);font-size:13px}
+:host([look=flat]) *{text-shadow:none!important;box-shadow:none!important}:host([look=flat]) :is(.blip svg,.hud){filter:none}
+:host([look=flat]) .wrap:before,:host([look=flat]) .wrap:after{display:none}
+:host(:not([look=neon])) h1{animation:none}:host(:not([look=neon])) .tag{display:none}
 .pop a.more{margin-top:8px;background:none;border:1px solid var(--c);color:var(--c)}
 .scope{display:flex;flex-direction:column;gap:10px;align-items:center;min-width:0}
-.compass,.maptog{cursor:pointer;border:1px solid var(--cy);clip-path:${CUT};background:#10021f;color:var(--cy);padding:8px 14px;font:700 12px Orbitron,sans-serif}
-.compass.on,.maptog.on{background:var(--cy);color:#0a0118}
+.compass,.maptog,.theme{cursor:pointer;border:1px solid var(--cy);clip-path:${CUT};background:var(--pn);color:var(--cy);padding:8px 14px;font:700 12px Orbitron,sans-serif}
+.compass.on,.maptog.on{background:var(--cy);color:var(--pg)}
 .note{font:13px "Share Tech Mono",monospace;color:var(--ye);text-align:center}
 .radar{transform:rotate(var(--rot,0deg));transition:transform .2s linear}
 .pt{transform:translate(-50%,-50%) rotate(calc(-1 * var(--rot,0deg)))!important}
 .ring span{rotate:calc(-1 * var(--rot,0deg))}
-.blip b{rotate:calc(-1 * var(--rot,0deg));transform-origin:-13px 8px}
-.blip.leftlab b{transform-origin:calc(100% + 13px) 8px}
+.blip b{rotate:calc(-1 * var(--rot,0deg));transform-origin:calc(-1 * var(--lx,13px)) calc(-1 * var(--ly,-8px))}
 .error{width:100%;color:var(--ye);font:13px "Share Tech Mono",monospace}
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
-.radar{position:relative;width:100%;aspect-ratio:1;border-radius:50%;border:2px solid var(--cy);box-shadow:0 0 18px var(--cy),inset 0 0 30px rgba(0,240,255,.25);background:rgba(5,0,18,.75)}
-.map{position:absolute;inset:0;border-radius:50%;overflow:hidden;opacity:.85;filter:invert(1) hue-rotate(180deg) saturate(.55) brightness(.85) contrast(1.1)}
+.radar{position:relative;width:100%;aspect-ratio:1;border-radius:50%;border:2px solid var(--cy);box-shadow:0 0 18px var(--cy),inset 0 0 30px var(--ln);background:var(--rd)}
+.map{position:absolute;inset:0;border-radius:50%;overflow:hidden;opacity:.8;filter:var(--mp)}
 .map img{position:absolute;display:block;max-width:none}
-.btns{display:flex;gap:8px}
-.sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent 0 290deg,rgba(255,42,109,.55) 360deg);animation:spin 4s linear infinite}
+.btns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent 0 290deg,var(--sw) 360deg);animation:spin 4s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.ring{position:absolute;border:1px dashed rgba(0,240,255,.45);border-radius:50%}
-.ring span{position:absolute;top:-1px;left:50%;transform:translate(4px,0);font:11px "Share Tech Mono",monospace;color:var(--cy);opacity:.8}
-.pt{position:absolute;transform:translate(-50%,-50%);font:700 13px Orbitron,sans-serif;color:var(--pk)}
+.ring{position:absolute;border:1px dashed var(--ln);border-radius:50%}
+.ring span{position:absolute;z-index:1;top:1px;left:50%;font:12px/15px "Share Tech Mono",monospace;color:var(--cy);white-space:nowrap;background:var(--rd);padding:0 3px}
+.pt{position:absolute;transform:translate(-50%,-50%);font:700 13px/16px Orbitron,sans-serif;color:var(--pk);background:var(--rd);padding:0 3px}
 .home{position:absolute;left:50%;top:50%;width:12px;height:12px;background:var(--ye);box-shadow:0 0 10px var(--ye);transform:translate(-50%,-50%) rotate(45deg)}
 .blip{position:absolute;width:0;height:0;transition:left 18s linear,top 18s linear;color:var(--c)}
 .blip svg{position:absolute;width:22px;height:22px;left:-11px;top:-11px;fill:currentColor;filter:drop-shadow(0 0 4px currentColor)}
-.blip b{position:absolute;left:13px;top:-8px;font:11px "Share Tech Mono",monospace;white-space:nowrap}
-.blip.leftlab b{left:auto;right:13px}
+.blip b{position:absolute;left:var(--lx,13px);top:var(--ly,-8px);font:12px/15px "Share Tech Mono",monospace;white-space:nowrap;background:var(--rd);padding:0 3px;text-shadow:none}
+.blip.nolab:not(.sel):not(:hover) b{display:none}
+.blip:hover{z-index:3}
 .blip.police{animation:police .8s steps(1) infinite}
-@keyframes police{0%{color:var(--bl)}50%{color:#ff1f3d}}
+@keyframes police{0%{color:var(--bl)}50%{color:var(--pk)}}
 .blip.emergency svg{animation:pulse .7s infinite}
 @keyframes pulse{50%{opacity:.25;scale:1.35}}
 .list{display:flex;flex-direction:column;gap:10px;min-width:0}
-.flight{display:flex;gap:10px;background:rgba(10,1,24,.82);clip-path:${CUT};border:1px solid color-mix(in srgb,var(--c) 45%,transparent);padding:8px 10px 8px 0}
+.flight{display:flex;gap:10px;background:var(--pn);clip-path:${CUT};border:1px solid color-mix(in srgb,var(--c) 45%,transparent);padding:8px 10px 8px 0}
 .bar{width:5px;flex:none;background:var(--c);box-shadow:0 0 8px var(--c)}
 .info{flex:1;min-width:0}
 .top{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
 .call{font:22px "Share Tech Mono",monospace;color:var(--c);text-shadow:0 0 6px var(--c)}
-.iata,.data{font:13px "Share Tech Mono",monospace;color:#a9c4d9}
-.badge{font-size:10px}
+.iata,.data{font:13px "Share Tech Mono",monospace;color:var(--da)}
+.badge{font-size:12px;padding:2px 9px}
 .badge.star{--c:var(--or)}
 .who{font-size:17px;font-weight:700}
 .route{font-size:15px}
@@ -97,20 +120,25 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;ali
 .side img{width:96px;height:64px;object-fit:cover;clip-path:${CUT}}
 .dist{font:700 14px Orbitron,sans-serif}
 .empty{padding:20px;text-align:center;font:14px Orbitron,sans-serif;color:var(--cy)}
-footer{margin-top:12px;font:12px "Share Tech Mono",monospace;color:#8fa9c2}
+footer{margin-top:12px;font:12px "Share Tech Mono",monospace;color:var(--mu)}
 footer a{color:var(--cy)}
+/* the radar and its buttons always fit the window, the list scrolls beside them (see _fit) */
+.scope.sized{width:auto;min-width:0;max-width:none}.scope.sized .radar{width:var(--size)}
+.wrap.fit{min-height:0;height:var(--fit);display:flex;flex-direction:column}
+.fit header,.fit footer{flex:none}.fit main{flex:1;min-height:0;grid-template-columns:auto minmax(0,1fr);align-items:stretch}
+.fit .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,370px),1fr));align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--mu) transparent}
 @media (prefers-reduced-motion:reduce){*,:before,:after{animation:none!important;transition:none!important}.sweep{display:none}}
 @container (max-width:760px){main{grid-template-columns:minmax(0,1fr)}.scope{width:100%;max-width:520px;justify-self:center}h1{font-size:20px}.ctl{margin-left:0}}
 @container (max-width:600px){
 .wrap{padding:10px 10px calc(72px + env(safe-area-inset-bottom))}
 header{gap:5px;margin-bottom:8px}h1{font-size:17px;letter-spacing:2px}.tag{display:none}
-.chips{gap:4px}.chip{font-size:10px;padding:2px 7px}
-.range{gap:4px}.range button{padding:4px 9px;font-size:11px}
+.chips{gap:4px}.chip{font-size:12px;padding:3px 7px}
+.range{gap:4px}.range button{padding:5px 8px}
 main{gap:8px}.scope{gap:6px;width:min(100%,42vh);min-width:min(100%,260px)}
-.compass{padding:5px 10px;font-size:11px}
-.pt{font-size:11px}.ring span{font-size:9px}
+.compass,.maptog,.theme{padding:6px 10px}
+.pt{font-size:12px}
 .list{gap:6px}.flight{padding:5px 8px 5px 0;gap:8px}
-.call{font-size:17px}.who{font-size:14px}.route{font-size:13px}.iata,.data{font-size:11px}.dist{font-size:12px}
+.call{font-size:17px}.who{font-size:14px}.route{font-size:13px}.iata,.data{font-size:12px}.dist{font-size:12px}
 .side img{width:72px;height:46px}
 }
 `;
@@ -120,6 +148,7 @@ class FlightRadarCard extends HTMLElement {
     if (!config.entity) throw new Error("flight-radar-card: set 'entity'");
     this._config = { title: "SKY ABOVE", ...config };
     this._seen = null;
+    this._themeOn = null;
     if (this.shadowRoot) { this.shadowRoot.innerHTML = ""; this._built = false; }
   }
   set hass(hass) {
@@ -128,6 +157,7 @@ class FlightRadarCard extends HTMLElement {
     this._ids = {};
     for (const [key, name] of [["radius", "sky_above_radius"], ["alert", "sky_above_alert_miles"]])
       this._ids[key] = [`number.${name}`, `input_number.${name}`].find((id) => hass.states[id] && !["unavailable", "unknown"].includes(hass.states[id].state));
+    this._applyTheme();
     const range = hass.states[this._ids.radius];
     this._range = range ? Number(range.state) : null;
     const al = hass.states[this._ids.alert];
@@ -151,7 +181,39 @@ class FlightRadarCard extends HTMLElement {
     this._draw(st ? a : { error: `Entity ${this._config.entity} not found` });
   }
   getCardSize() { return 12; }
-  static getStubConfig() { return { entity: "sensor.flights_overhead" }; }
+  // a card added from the picker starts calm, a card without the setting keeps the neon look it always had
+  static getStubConfig() { return { entity: "sensor.flights_overhead", theme: "tokyo" }; }
+  static getConfigForm() {
+    const labels = { entity: "Sensor", title: "Title", theme: "Theme for devices that have not chosen one", map: "Map under the radar" };
+    return {
+      schema: [
+        { name: "entity", required: true, selector: { entity: { domain: "sensor" } } },
+        { name: "title", selector: { text: {} } },
+        { name: "theme", selector: { select: { mode: "dropdown", options: [...Object.entries(THEMES).map(([value, t]) => ({ value, label: t.name })), { value: "auto", label: "Auto (Day or Night)" }] } } },
+        { name: "map", default: true, selector: { boolean: {} } },
+      ],
+      computeLabel: (field) => labels[field.name],
+    };
+  }
+  // This device's own choice first, then the card setting, then neon.
+  _themeChoice() {
+    let own = null;
+    try { own = localStorage.getItem("sky-above-theme"); } catch (e) {}
+    return [own, this._config.theme].find((t) => t === "auto" || THEMES[t]) || "neon";
+  }
+  _applyTheme() {
+    const pick = this._themeChoice();
+    const name = pick === "auto" ? (this._hass?.themes?.darkMode === false ? "day" : "night") : pick;
+    if (name === this._themeOn) return;
+    this._themeOn = name;
+    for (const v of VARS) this.style.setProperty(`--${v}`, THEMES[name][v]);
+    this.setAttribute("look", THEMES[name].look);
+  }
+  _setTheme(name) {
+    try { name ? localStorage.setItem("sky-above-theme", name) : localStorage.removeItem("sky-above-theme"); } catch (e) {}
+    this._applyTheme();
+    this._mark();
+  }
   _setNumber(id, value) {
     return this._hass.callService(id.split(".")[0], "set_value", { entity_id: id, value });
   }
@@ -174,17 +236,25 @@ class FlightRadarCard extends HTMLElement {
     const root = this.shadowRoot || this.attachShadow({ mode: "open" });
     root.innerHTML = `<style>${CSS}</style><div class="wrap"><i class="hud tl"></i><i class="hud tr"></i><i class="hud bl"></i><i class="hud br"></i>
       <header></header><main><div class="scope"><div class="radar"><div class="map"></div><div class="sweep"></div><div class="rings"></div>
-      <span class="pt" style="left:50%;top:5%">N</span><span class="pt" style="left:95%;top:50%">E</span><span class="pt" style="left:50%;top:95%">S</span><span class="pt" style="left:5%;top:50%">W</span>
-      <div class="home"></div><div class="blips"></div></div><div class="btns"><button class="compass">COMPASS OFF</button><button class="maptog">MAP ON</button></div><div class="note"></div></div><div class="list"></div></main><footer></footer></div><div class="pop" hidden></div>`;
+      <span class="pt" style="left:50%;top:max(5%,28px)">N</span><span class="pt" style="left:95%;top:50%">E</span><span class="pt" style="left:50%;top:95%">S</span><span class="pt" style="left:5%;top:50%">W</span>
+      <div class="home"></div><div class="blips"></div></div><div class="btns"><button class="compass">COMPASS OFF</button><button class="maptog">MAP ON</button><button class="theme" aria-haspopup="true">THEME</button></div><div class="note"></div></div><div class="list"></div></main><footer></footer></div><div class="pop" hidden></div>`;
     this._blips = new Map();
     this._zoomInit();
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => this._labels()).observe(root.querySelector(".radar"));
+      const box = new ResizeObserver(() => requestAnimationFrame(() => this._fit()));
+      for (const q of [".wrap", "header", ".note"]) box.observe(root.querySelector(q));
+    }
     if (!this._listening) this._listening = true, root.addEventListener("click", (e) => {
       if (e.target.closest(".maptog")) return this._mapToggle();
       if (e.target.closest(".compass")) return this._compass(!this._onTurn);
-      if (e.target.closest(".close")) { this._list = false; return this._select(null); }
+      if (e.target.closest(".theme")) { const open = !this._themes; this._list = false; this._select(null); this._themes = open; return this._mark(); }
+      const pick = e.target.closest("[data-theme]");
+      if (pick) return this._setTheme(pick.dataset.theme);
+      if (e.target.closest(".close")) { this._list = this._themes = false; return this._select(null); }
       const trk = e.target.closest("[data-track]");
       if (trk) return this._track(trk);
-      if (e.target.closest("[data-tracklist]")) { this._list = !this._list; return this._select(null); }
+      if (e.target.closest("[data-tracklist]")) { this._themes = false; this._list = !this._list; return this._select(null); }
       const bump = e.target.closest("[data-alert]");
       if (bump) return this._bumpAlert(Number(bump.dataset.alert));
       const kind = e.target.closest("[data-kind]");
@@ -225,6 +295,78 @@ class FlightRadarCard extends HTMLElement {
     for (const el of this._blips.values()) el.style.transition = "none";
     clearTimeout(this._snapT);
     requestAnimationFrame(() => requestAnimationFrame(() => { for (const el of this._blips.values()) el.style.transition = ""; }));
+  }
+  // Size the radar so that it and its buttons fit the window, whatever the screen. Beside a list, the list scrolls by itself.
+  // `fit: false` in the card config switches this off. A card far down a page only follows the window height.
+  _fit() {
+    const $ = (s) => this.shadowRoot.querySelector(s), wrap = $(".wrap"), scope = $(".scope"), radar = $(".radar");
+    if (!this.isConnected || !wrap || !wrap.clientWidth) return;
+    const off = this._config.fit === false, wide = wrap.clientWidth > 760;
+    let top = this.getBoundingClientRect().top + window.scrollY;
+    if (top < 0 || top > window.innerHeight * .35) top = 56;
+    const room = Math.floor(window.innerHeight - top);
+    const below = scope.offsetHeight - radar.offsetHeight; // buttons and the compass message
+    const pad = parseFloat(getComputedStyle(wrap).paddingTop);
+    const head = $("header").offsetHeight + parseFloat(getComputedStyle($("header")).marginBottom) + pad;
+    const height = room - head - below - (wide ? $("footer").offsetHeight + 12 + pad : 8);
+    // a phone on its side: no room under the header, so size it to the whole window and let the page scroll
+    const beside = wide && height >= 220;
+    const size = Math.floor(Math.min(wide && !beside ? window.innerHeight - below - 12 : height, wide ? (wrap.clientWidth - 50) * .55 : $("main").clientWidth, wide ? 1e4 : Math.max(260, window.innerHeight * .5)));
+    const fits = !off && size >= 220;
+    scope.classList.toggle("sized", fits);
+    wrap.classList.toggle("fit", fits && beside);
+    wrap.style.setProperty("--fit", `${room}px`);
+    if (fits) radar.style.setProperty("--size", `${size}px`);
+  }
+  // Put each plane name where it covers nothing: right, left, below or above. If there is no room it is hidden until
+  // you point at the plane, select it or zoom in. The list always has every name. The most important planes go first.
+  _labels() {
+    const radar = this.shadowRoot.querySelector(".radar"), W = radar.clientWidth, max = this._lastMax;
+    if (!W || !max) return;
+    const rot = (this._rot || 0) * Math.PI / 180, taken = [];
+    const box = (x, y, w, h) => [x, y, x + w, y + h];
+    const hits = (b, own) => taken.some((t) => t.own !== own && b[0] < t.b[2] && b[2] > t.b[0] && b[1] < t.b[3] && b[3] > t.b[1]);
+    const add = (b, own) => taken.push({ b, own });
+    for (const [x, y] of [[0, -Math.min(.45, .5 - 28 / W)], [.45, 0], [0, .45], [-.45, 0], [0, 0]])
+      add(box((x * Math.cos(rot) - y * Math.sin(rot)) * W - 9, (x * Math.sin(rot) + y * Math.cos(rot)) * W - 9, 18, 18));
+    const planes = (this._flights || []).filter((f) => this._blips.get(f.hex)?.style.display === "").map((f) => {
+      // where the plane is right now: it glides for 18 seconds between updates
+      const el = this._blips.get(f.hex), px = el.offsetLeft - radar.clientWidth / 2, py = el.offsetTop - radar.clientHeight / 2;
+      const kind = ["police", "military", "ambulance"].includes(f.kind);
+      return { f, x: px * Math.cos(rot) - py * Math.sin(rot), y: px * Math.sin(rot) + py * Math.cos(rot), rank: f.hex === this._sel ? 0 : f.emergency ? 1 : this._passes(f, "tracked") ? 2 : kind ? 3 : f.notable ? 4 : 5 };
+    }).sort((p, q) => p.rank - q.rank || p.f.miles - q.f.miles);
+    for (const p of planes) add(box(p.x - 9, p.y - 9, 18, 18), p.f.hex);
+    // distance labels sit on their ring, where no plane or compass letter is
+    this._ringAt = this._ringAt || {};
+    radar.querySelectorAll(".ring span").forEach((el, i) => {
+      const ring = el.parentElement, w = el.offsetWidth, h = el.offsetHeight, R = ring.offsetWidth / 2;
+      const place = (deg) => {
+        const a = deg * Math.PI / 180, q = R - (R > W / 2 - 4 ? Math.abs(Math.sin(a)) * w / 2 + Math.abs(Math.cos(a)) * h / 2 + 3 : 0);
+        return [q * Math.sin(a), -q * Math.cos(a)];
+      };
+      const tries = [this._ringAt[i] ?? 12, 12, 24, 348, 336, 168, 192, 156, 204, 45, 315, 135, 225, 70, 290, 110, 250];
+      const at = tries.findIndex((deg) => { const [x, y] = place(deg); return !hits(box(x - w / 2, y - h / 2, w, h)); });
+      const deg = tries[Math.max(at, 0)], [x, y] = place(deg);
+      this._ringAt[i] = deg;
+      // the spot is chosen on the screen, so undo the compass turn
+      el.style.left = `${R + x * Math.cos(rot) + y * Math.sin(rot) - w / 2 - 1}px`;
+      el.style.top = `${R - x * Math.sin(rot) + y * Math.cos(rot) - h / 2 - 1}px`;
+      add(box(x - w / 2, y - h / 2, w, h), `ring ${i}`);
+    });
+    for (const p of planes) {
+      const el = this._blips.get(p.f.hex), big = p.rank === 0;
+      const w = Math.ceil(String(p.f.flight).length * (big ? 7.7 : 6.6)) + 7, h = big ? 17 : 15;
+      const spots = [[13, -h / 2], [-13 - w, -h / 2], [-w / 2, 12], [-w / 2, -12 - h], [9, 7], [-9 - w, 7], [9, -7 - h], [-9 - w, -7 - h]];
+      // keep the place it has while that is still free, so names do not jump about
+      if (el._spot) spots.unshift(spots[el._spot - 1]);
+      const at = spots.findIndex(([x, y]) => Math.abs(p.x + x + w / 2) + w / 2 < W / 2 + 14 && Math.abs(p.y + y + h / 2) + h / 2 < W / 2 + 4 && !hits(box(p.x + x, p.y + y, w, h), p.f.hex));
+      const free = at >= 0, [x, y] = spots[free ? at : 0];
+      if (free) el._spot = el._spot ? (at ? at : el._spot) : at + 1;
+      el.classList.toggle("nolab", !free);
+      el.style.setProperty("--lx", `${x}px`);
+      el.style.setProperty("--ly", `${y}px`);
+      if (free || big) add(box(p.x + x, p.y + y, w, h), `label ${p.f.hex}`);
+    }
   }
   _redraw() {
     if (!this._a) return;
@@ -324,12 +466,21 @@ class FlightRadarCard extends HTMLElement {
       button.classList.add("on");
       button.textContent = `COMPASS ON · ${Math.round(heading) % 360}° ${compass(heading)}`;
       note.textContent = "";
+      if (Date.now() - (this._labelled || 0) > 400) { this._labelled = Date.now(); this._labels(); }
     };
     window.addEventListener("deviceorientationabsolute", this._onTurn);
     window.addEventListener("deviceorientation", this._onTurn);
     this._wait = setTimeout(() => stop("No compass signal from this device or app."), 4000);
   }
+  connectedCallback() {
+    this._onSize = () => this._built && this._fit();
+    window.addEventListener("resize", this._onSize);
+    this._labelTimer = setInterval(() => { if (this._built && !document.hidden) this._labels(); }, 2000);
+    this._onSize();
+  }
   disconnectedCallback() {
+    window.removeEventListener("resize", this._onSize);
+    clearInterval(this._labelTimer);
     if (this._onTurn) this._compass(false);
   }
   // Alert distance: the aircraft alerts fire inside this many miles. Stored in sky_above_alert_miles.
@@ -377,7 +528,7 @@ class FlightRadarCard extends HTMLElement {
     this._mark();
   }
   _select(hex) {
-    if (hex) this._list = false;
+    if (hex) this._list = this._themes = false;
     if (hex !== this._sel) this._trackError = "";
     this._sel = hex;
     this._mark();
@@ -385,8 +536,21 @@ class FlightRadarCard extends HTMLElement {
   _mark() {
     const root = this.shadowRoot;
     for (const el of root.querySelectorAll("[data-hex]")) el.classList.toggle("sel", el.dataset.hex === this._sel);
+    this._labels();
     const pop = root.querySelector(".pop");
     const f = (this._flights || []).find((x) => x.hex === this._sel);
+    if (!this._sel && this._themes) {
+      const now = this._themeChoice();
+      let own = null;
+      try { own = localStorage.getItem("sky-above-theme"); } catch (e) {}
+      const row = (id, name, t, note) => `<button data-theme="${id}" class="${id === now ? "on" : ""}" aria-pressed="${id === now}"><i>${t.map(([n, v]) => `<span style="background:${THEMES[n][v]}"></span>`).join("")}</i>${name}${id === now ? "<small>✓ in use</small>" : note ? `<small>${note}</small>` : ""}</button>`;
+      pop.hidden = false;
+      pop.style.setProperty("--c", "var(--cy)");
+      pop.innerHTML = `<button class="close" aria-label="Close">✕</button><div class="call">THEME</div><div class="themes">${Object.entries(THEMES).map(([id, t]) =>
+        row(id, t.name, ["pg", "cy", "ye", "pk", "vi"].map((v) => [id, v]))).join("")}${row("auto", "Auto", [["day", "pg"], ["day", "cy"], ["night", "pg"], ["night", "cy"]], "Day or Night")}${
+        own ? `<button data-theme="">Use the card's own setting</button>` : ""}<small style="margin:0">Remembered on this device.</small></div>`;
+      return;
+    }
     if (!this._sel && this._list && this._tracked && this._tracked.length) {
       pop.hidden = false;
       pop.style.setProperty("--c", "var(--or)");
@@ -425,7 +589,9 @@ class FlightRadarCard extends HTMLElement {
       this._trackError ? `<span class="err">${esc(this._trackError)}</span>` : ""}<small>Get an alert when it comes back into range.</small></div>`;
     pop.innerHTML = `${close}<div class="call">${esc(f.flight)}</div><div class="who">${esc(f.who)}</div>${track}
       ${photo ? `<img src="${esc(photo)}" alt="">` : ""}<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
-      <a href="https://globe.adsb.fi/?icao=${encodeURIComponent(f.hex)}" target="_blank" rel="noopener">LIVE MAP ↗</a>${link ? `<a class="more" href="${esc(link)}" target="_blank" rel="noopener noreferrer">ABOUT THIS AIRCRAFT ↗</a>` : ""}`;
+      <div class="links"><a href="https://globe.adsb.fi/?icao=${encodeURIComponent(f.hex)}" target="_blank" rel="noopener">LIVE MAP ↗</a>${
+        // it looks planes up by callsign or registration, so there is no link when the plane sends neither
+        plain(f.flight) === plain(f.hex) ? "" : `<a href="https://www.flightradar24.com/${encodeURIComponent(plain(f.flight))}" target="_blank" rel="noopener noreferrer">FLIGHTRADAR24 ↗</a>`}</div>${link ? `<a class="more" href="${esc(link)}" target="_blank" rel="noopener noreferrer">ABOUT THIS AIRCRAFT ↗</a>` : ""}`;
   }
   _draw(a) {
     const $ = (s) => this.shadowRoot.querySelector(s);
@@ -448,8 +614,6 @@ class FlightRadarCard extends HTMLElement {
     for (const f of inRange) counts[f.kind] = (counts[f.kind] || 0) + 1;
     for (const k of ["notable", "tracked"]) counts[k] = inRange.filter((f) => this._passes(f, k)).length;
     const shown = (f) => !picked.length || picked.some((k) => this._passes(f, k));
-    // a chosen filter keeps its chip at zero, so it can always be switched off
-    const has = (k) => counts[k] || this._filters.has(k);
     const inView = inRange.filter(shown);
     const chip = (label, n, c, kind) => {
       const on = kind === "all" ? !picked.length : this._filters.has(kind);
@@ -459,7 +623,7 @@ class FlightRadarCard extends HTMLElement {
     $("header").innerHTML = `<h1>${esc(this._config.title)}</h1><span class="live"><i></i>LIVE</span><span class="tag">AIRSPACE SCAN // ACTIVE</span>
       <span class="ctl">${this._range === null ? "" : `<span class="range">RANGE ${[6, 12, 25, 50].map((n) => `<button data-nm="${n}" class="${Math.abs(n * 1.15078 - max) < max * 0.08 ? "on" : ""}">${Math.round(n * 1.15078)} mi</button>`).join("")}${[6, 12, 25, 50].some((n) => Math.abs(n * 1.15078 - max) < max * 0.08) ? "" : `<b class="view">${max < 10 ? max.toFixed(1) : Math.round(max)} mi</b>`}</span>`}
       ${this._alert ? `<span class="alertset" title="Alerts fire for police, military and emergency aircraft inside this distance">ALERT<button data-alert="-1" aria-label="Alert distance down">−</button><b>${this._alert.v} mi</b><button data-alert="1" aria-label="Alert distance up">+</button></span>` : ""}</span>
-      <span class="chips">${chip("In the sky", inRange.length, "--cy", "all")}${chip("Airline", counts.airline || 0, "--cy", "airline")}${has("charter") ? chip("Charter", counts.charter || 0, "--vi", "charter") : ""}${chip("Private", counts.private || 0, "--ye", "private")}${chip("Military", counts.military || 0, "--pk", "military")}${chip("Police", counts.police || 0, "--bl", "police")}${has("ambulance") ? chip("Ambulance", counts.ambulance || 0, "--gn", "ambulance") : ""}${has("notable") ? chip("★ Notable", counts.notable, "--or", "notable") : ""}${this._tracked && this._tracked.length ? chip("◎ Tracked", `${counts.tracked}/${this._tracked.length}`, "--or", "tracked") : ""}${this._filters.has("tracked") ? `<span class="chip" data-tracklist style="--c:var(--or);cursor:pointer;margin-left:6px" title="See everything you track, and stop tracking">Manage tracked</span>` : ""}</span>
+      <span class="chips">${chip("In the sky", inRange.length, "--cy", "all")}${chip("Airline", counts.airline || 0, "--cy", "airline")}${chip("Charter", counts.charter || 0, "--vi", "charter")}${chip("Private", counts.private || 0, "--ye", "private")}${chip("Military", counts.military || 0, "--pk", "military")}${chip("Police", counts.police || 0, "--bl", "police")}${chip("Ambulance", counts.ambulance || 0, "--gn", "ambulance")}${chip("★ Notable", counts.notable, "--or", "notable")}${this._tracked && this._tracked.length ? chip("◎ Tracked", `${counts.tracked}/${this._tracked.length}`, "--or", "tracked") : ""}${this._filters.has("tracked") ? `<span class="chip" data-tracklist style="--c:var(--or);cursor:pointer;margin-left:6px" title="See everything you track, and stop tracking">Manage tracked</span>` : ""}</span>
       ${a.error ? `<span class="error">${esc(a.error)}</span>` : ""}`;
     if (this._lastMax !== undefined && Math.abs(this._lastMax - max) > 0.001) this._snap();
     this._lastMax = max;
@@ -481,7 +645,7 @@ class FlightRadarCard extends HTMLElement {
       const r = Math.min(f.miles / max, 1) * 50;
       const rad = f.bearing * Math.PI / 180;
       const x = 50 + r * Math.sin(rad);
-      el.className = `blip${f.kind === "police" ? " police" : ""}${f.emergency ? " emergency" : ""}${x > 55 ? " leftlab" : ""}`;
+      el.className = `blip${f.kind === "police" ? " police" : ""}${f.emergency ? " emergency" : ""}${el.classList.contains("nolab") ? " nolab" : ""}`;
       el.dataset.hex = f.hex;
       el.style.setProperty("--c", color(f.kind));
       el.style.left = `${x}%`;
@@ -491,6 +655,8 @@ class FlightRadarCard extends HTMLElement {
       el.firstElementChild.style.transform = `rotate(${Number(f.track) || 0}deg)`;
     }
     for (const [hex, el] of this._blips) if (!live.has(hex)) { el.remove(); this._blips.delete(hex); }
+    this._fit();
+    this._labels();
     const place = (code, city) => esc([code, city].filter(Boolean).join(" "));
     $(".list").innerHTML = inView.map((f) => {
       const alt = typeof f.alt_ft === "number" ? `${(f.alt_ft / 1000).toFixed(1)}k ft ${f.climb > 0 ? "▲" : f.climb < 0 ? "▼" : ""}` : "height ?";
