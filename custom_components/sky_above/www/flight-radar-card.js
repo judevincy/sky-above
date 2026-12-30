@@ -9,7 +9,7 @@ const icon = (heli) => `<svg viewBox="0 0 24 24"><path d="${heli ? HELI : PLANE}
 const CUT = "polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)";
 
 const CSS = `
-:host{display:block;container-type:inline-size;--cy:#00f0ff;--ye:#fcee0a;--pk:#ff2a6d;--bl:#4d6bff;--gn:#39ff14;--or:#ffb000;--vi:#c08bff}
+:host{display:block;container-type:inline-size;--cy:#00f0ff;--ye:#fcee0a;--pk:#ff5488;--bl:#7d94ff;--gn:#39ff14;--or:#ffb000;--vi:#c08bff}
 .wrap{position:relative;overflow:hidden;box-sizing:border-box;padding:16px;min-height:100%;color:#e8f9ff;font-family:Rajdhani,sans-serif;background:linear-gradient(160deg,#0a0118,#2a0838)}
 .wrap:before{content:"";position:absolute;left:-50%;right:-50%;bottom:0;height:35%;opacity:.22;pointer-events:none;background:linear-gradient(var(--pk) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,var(--cy) 1px,transparent 1px) 0 0/40px 40px;transform:perspective(300px) rotateX(60deg);transform-origin:bottom;animation:grid 3s linear infinite}
 .wrap:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.18) 2px 3px)}
@@ -29,7 +29,7 @@ h1{margin:0;font:900 26px Orbitron,sans-serif;letter-spacing:3px;text-shadow:0 0
 .chip,.badge{clip-path:${CUT};background:color-mix(in srgb,var(--c) 20%,#10021f);color:var(--c);padding:3px 10px;font:700 12px Orbitron,sans-serif;text-transform:uppercase}
 .chip[data-kind]{cursor:pointer;border:0}
 .chip[data-kind].on{background:var(--c);color:#0a0118}
-.chip[data-kind].dim{opacity:.55}
+.chip[data-kind].dim{background:none}
 .alertset{display:flex;gap:4px;align-items:center;font:12px "Share Tech Mono",monospace;color:var(--pk)}
 .alertset button{cursor:pointer;border:0;clip-path:${CUT};background:#10021f;color:var(--pk);padding:4px 9px;font:700 12px Orbitron,sans-serif}
 .alertset b{font:700 12px Orbitron,sans-serif;color:var(--pk);min-width:44px;text-align:center}
@@ -99,6 +99,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;ali
 .empty{padding:20px;text-align:center;font:14px Orbitron,sans-serif;color:var(--cy)}
 footer{margin-top:12px;font:12px "Share Tech Mono",monospace;color:#8fa9c2}
 footer a{color:var(--cy)}
+@media (prefers-reduced-motion:reduce){*,:before,:after{animation:none!important;transition:none!important}.sweep{display:none}}
 @container (max-width:760px){main{grid-template-columns:minmax(0,1fr)}.scope{width:100%;max-width:520px;justify-self:center}h1{font-size:20px}.ctl{margin-left:0}}
 @container (max-width:600px){
 .wrap{padding:10px 10px calc(72px + env(safe-area-inset-bottom))}
