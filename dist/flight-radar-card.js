@@ -113,6 +113,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;ali
 .call{font:22px "Share Tech Mono",monospace;color:var(--c);text-shadow:0 0 6px var(--c)}
 .iata,.data{font:13px "Share Tech Mono",monospace;color:var(--da)}
 .badge{font-size:12px;padding:2px 9px}
+.reg{white-space:nowrap}
 .badge.star{--c:var(--or)}
 .who{font-size:17px;font-weight:700}
 .route{font-size:15px}
@@ -665,7 +666,7 @@ class FlightRadarCard extends HTMLElement {
         <span class="badge" style="--c:${color(f.kind)}">${f.heli ? "Helicopter · " : ""}${esc(KIND[f.kind])}${f.emergency ? " · EMERGENCY " + esc(f.squawk) : ""}</span>${f.notable && CATEGORY[f.notable] !== KIND[f.kind] ? `<span class="badge star">★ ${esc(CATEGORY[f.notable] || f.notable)}</span>` : ""}${this._isTracked("aircraft", f.hex) || this._isTracked("flight", f.flight) ? `<span class="badge star">◎ Tracked</span>` : ""}</div>
         <div class="who">${esc(f.who)}</div>
         <div class="route">${f.dest_code || f.origin ? `${place(f.origin_code, f.origin)} → ${place(f.dest_code, f.dest)}` : esc(f.dest)}</div>
-        <div class="data">${alt} · ${typeof f.mph === "number" ? f.mph + " mph" : "speed ?"} · ${esc(f.type)} ${esc(f.reg)}</div></div>
+        <div class="data">${alt} · ${typeof f.mph === "number" ? f.mph + " mph" : "speed ?"} · ${esc(f.type)} <span class="reg">${esc(f.reg)}</span></div></div>
         <div class="side">${String(f.photo).startsWith("https://") ? `<img src="${esc(f.photo)}" alt="" loading="lazy">` : ""}
         <span class="dist">${esc(f.miles)} mi ${compass(f.bearing)}</span></div></div>`;
     }).join("") || `<div class="empty">${picked.length > 1 ? "NOTHING MATCHES THESE FILTERS IN RANGE" : picked[0] === "tracked" ? "NOTHING YOU TRACK IS IN RANGE" : `NO ${picked[0] ? esc(KIND[picked[0]] || "Notable").toUpperCase() + " " : ""}AIRCRAFT IN RANGE`}</div>`;

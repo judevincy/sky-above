@@ -170,6 +170,15 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(self.build({"route": stops}, track=280)["dest_code"], "MAN")
         self.assertEqual(self.build({"route": stops}, track=100)["dest_code"], "AMS")
 
+    def test_out_of_date_route_is_hidden_when_the_plane_heads_the_other_way(self):
+        # FDX5201 on 30 December 2026: listed Dublin - Stansted - Paris, seen over Gloucester heading north-west
+        dub, stn, cdg = (dict(latitude=a, longitude=b) for a, b in ((53.42, -6.27), (51.88, .24), (49.01, 2.55)))
+        self.assertEqual(radar.pick_leg(51.96, -2.3, 297, [dub, stn, cdg]), (None, None))
+        self.assertEqual(radar.pick_leg(51.96, -2.3, 110, [dub, stn, cdg]), (dub, stn))
+        self.assertTrue(radar.wrong_way(51.96, -2.3, 297, dub, stn))
+        self.assertFalse(radar.wrong_way(51.96, -2.3, None, dub, stn))
+        self.assertFalse(radar.wrong_way(52.0, -.3, 297, dub, stn))       # turning to land, 40 km out
+
     def test_route_list_is_only_asked_about_airline_callsigns(self):
         self.build({}, call="GABCD")
         self.assertNotIn("route", [kind for kind, _ in self.asked])

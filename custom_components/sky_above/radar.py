@@ -263,10 +263,20 @@ def detour(lat, lon, o, d):
                     - dist_nm(o["latitude"], o["longitude"], d["latitude"], d["longitude"]))
 
 
+def wrong_way(lat, lon, track, o, d):
+    """True if the plane is well clear of both airports and heading away from the destination.
+    The listed route is then out of date. Near an airport planes turn every way, so nothing is said there."""
+    if track is None:
+        return False
+    far = min(dist_nm(lat, lon, x["latitude"], x["longitude"]) for x in (o, d)) * 1.852 > 100
+    return far and abs((bearing(lat, lon, d["latitude"], d["longitude"]) - track + 180) % 360 - 180) > 100
+
+
 def pick_leg(lat, lon, track, stops):
     """The leg of a route that fits this position, or (None, None).
     Out-and-back legs fit equally well, so the direction of flight settles those."""
-    legs = [(o, d) for o, d in zip(stops, stops[1:]) if plausible(lat, lon, o, d)]
+    legs = [(o, d) for o, d in zip(stops, stops[1:])
+            if plausible(lat, lon, o, d) and not wrong_way(lat, lon, track, o, d)]
 
     def fit(leg):
         turn = 0
@@ -336,7 +346,8 @@ def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own
         o, t = pick_leg(p["lat"], p["lon"], p.get("track"), stops)
         if not o:
             o, t = route.get("origin") or {}, route.get("destination") or {}
-        ok = bool(o and t) and plausible(p["lat"], p["lon"], o, t)
+        ok = (bool(o and t) and plausible(p["lat"], p["lon"], o, t)
+              and not wrong_way(p["lat"], p["lon"], p.get("track"), o, t))
         alt = p.get("alt_baro", p.get("alt_geom"))
         rate = p.get("baro_rate", p.get("geom_rate")) or 0
         squawk = p.get("squawk") or ""
