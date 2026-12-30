@@ -77,9 +77,10 @@ integration. After that, one **Update** button covers everything.
 1. **Make a backup** of Home Assistant.
 2. **Remove the old card.** In **Settings > Marketplace** (**HACS** on older versions), open **Sky Above** and choose
    **Uninstall** (**Remove** in HACS). Leave the files in `flight_tracker` and `packages` where they are.
-3. **Remove the repository from the list,** under **Custom repositories**. Without this you get "already in the
-   Marketplace" in the next step.
-4. **Add it again as an integration** and download it: steps 1 and 2 of [New users](#new-users-install).
+3. **Also remove the repository from the list. Uninstalling is not enough.** Open the **⋮** menu, choose **Custom
+   repositories** and remove `judevincy/sky-above`. If you skip this, Sky Above comes back as a card again.
+4. **Add it again with type Integration** and download it: steps 1 and 2 of [New users](#new-users-install). Check the type
+   before you add it. **Dashboard** gives you only the card.
 5. **Add the integration.** Go to **Settings > Devices & services > Add integration > Sky Above**. The title should say
    **Switch from the older Sky Above**, with your settings filled in. Leave **Turn off the older version for me** on and
    submit.
@@ -160,7 +161,7 @@ map: false                        # optional, removes the map and its button
 | Problem | Check |
 |---|---|
 | "Already in the Marketplace" | The old card is still on the list. See steps 2 and 3 of [Moving from version 1](#moving-from-version-1) |
-| Sky Above is not under **Add integration** | You added it as Dashboard, not Integration, or a restart is still waiting |
+| Sky Above is not under **Add integration** | It was added as **Dashboard**, or never removed from **Custom repositories**. Do steps 2 to 4 of [Moving from version 1](#moving-from-version-1). Otherwise a restart is still waiting |
 | Sky Above has no entities | It is waiting for the restart. Look under **Settings > Repairs** |
 | `Custom element doesn't exist: flight-radar-card` | Refresh the browser. In the phone app, close and reopen it |
 | No Track buttons | You are still on version 1, or the browser holds the old card. Refresh it |
