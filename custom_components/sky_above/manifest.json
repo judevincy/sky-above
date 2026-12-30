@@ -1,0 +1,15 @@
+{
+  "domain": "sky_above",
+  "name": "Sky Above",
+  "after_dependencies": ["command_line", "input_number", "template", "zone"],
+  "codeowners": ["@judevincy"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http"],
+  "documentation": "https://github.com/judevincy/sky-above",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/judevincy/sky-above/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "2.0.0"
+}

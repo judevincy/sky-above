@@ -5,13 +5,14 @@
 [<img src="https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=%E2%98%95&slug=Judev&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff" alt="Buy me a coffee" width="220">](https://buymeacoffee.com/judev)
 
 **A live radar of the planes over your house.**<br>
-Airline, private, military and police aircraft on one Home Assistant card. No accounts or API keys.
+Airline, private, military and police aircraft on one Home Assistant card.<br>
+No accounts, no API keys, no YAML.
 
-![Home Assistant](https://img.shields.io/badge/Home%20Assistant-custom%20card-41BDF5?logo=homeassistant&logoColor=white)
+![Home Assistant](https://img.shields.io/badge/Home%20Assistant-integration-41BDF5?logo=homeassistant&logoColor=white)
 ![API keys](https://img.shields.io/badge/API%20keys-none-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
-[Features](#features) · [Install](#install) · [Alerts](#5-set-up-phone-alerts) · [Troubleshooting](#troubleshooting) · [Notes](#notes) · [Support](#support)
+[Features](#features) · **[New users](#new-users-install)** · **[Moving from version 1](#moving-from-version-1)** · [Tracking](#track-a-plane-or-a-flight-number) · [Alerts](#alerts) · [Troubleshooting](#troubleshooting) · [Notes](#notes) · [Support](#support)
 
 <img src="docs/screenshot.png" alt="Sky Above radar at 58 miles, with airline, charter, private and notable aircraft" width="760">
 
@@ -19,147 +20,130 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 
 </div>
 
+> **Which part do you need?**
+> - **Never used Sky Above?** Go to [New users](#new-users-install).
+> - **Already have the radar card?** Go to [Moving from version 1](#moving-from-version-1). Pressing **Update** only updates
+>   the card, so there is one change to make by hand, once.
+
 ## Features
 - Radar and flight list: airline, charter, private, military, police, air ambulance
-- Range buttons (7, 14, 29, 58 miles), plus mouse-wheel and pinch zoom (double-click to reset)
-- Tap a plane for details and a live map link
-- Compass mode (needs an `https://` address and a phone with a compass; everything else works over a plain local `http://` address)
-- Map layer under the radar (OpenStreetMap tiles), with a MAP ON/OFF button. Set `map: false` in the card config to disable it; the tile server sees your area to about 1 km
-- Compact phone layout
-- Phone alerts for police or military aircraft within an alert distance you set (the radar range must be at least that large)
-- **Notable aircraft** from the community [Plane-Alert list](https://github.com/sdr-enthusiasts/plane-alert-db) (about 17,700 aircraft): warbirds, air ambulances, coastguard, display teams and more, with a filter, extra details and an opt-in phone alert
-- Opt-in phone alert for emergency-squawk aircraft (7700/7500) within the same alert distance; radio failure (7600) available separately
+- **Track a plane or a flight number** and get an alert when it comes back
+- Phone alerts for police and military aircraft, emergencies (squawk 7700 and 7500) and notable aircraft
+- **Notable aircraft** from the community [Plane-Alert list](https://github.com/sdr-enthusiasts/plane-alert-db) (about 17,700): warbirds, air ambulances, coastguard, display teams and more
+- Tap a plane for its photo, route and details
+- Range buttons (7, 14, 29, 58 miles), zoom, map layer and compass mode
+- Everything is set up on screen. There are no files to copy
 
-## Install
+## New users: install
 
-Allow about 15 minutes. Steps 1 to 4 give you the radar. Step 5 adds phone alerts.
+Tested on Home Assistant 2026.10 and 2026.12.
 
-> **Installed with HACS?** HACS only installs the radar card. You still need to:
-> 1. Copy both files in `flight_tracker/` and `packages/overhead_flights.yaml` into your config folder (step 1, skip the card row).
-> 2. Switch on packages (step 2) and restart (step 3).
-> 3. Add the card to a dashboard (step 4, the HACS install is already done).
->
-> Without these files, the card has no data to show.
+1. **Add this repository.** Use this link, which opens your own Home Assistant:
 
-### Before you start
-- Home Assistant with administrator access, and a way to edit files in the config folder (File editor, Studio Code Server or Samba share add-on).
-- Your home location set in **Settings > System > General** (the radar is centred on `zone.home`).
-- For phone alerts: the Home Assistant app installed and logged in on each phone, with notifications allowed.
+   [![Open in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=judevincy&repository=sky-above&category=integration)
 
-### 1. Copy the files
-On this page choose **Code > Download ZIP**, unzip it, and copy these four files into your config folder. Create any folder that does not exist.
+   Or by hand: open **Settings > Marketplace** (**HACS** on older versions), then **Custom repositories**, and add
+   `https://github.com/judevincy/sky-above` with type **Integration**.
+2. **Download Sky Above.** If Home Assistant asks for a restart, do that now.
+3. **Set it up.** Go to **Settings > Devices & services > Add integration** and choose **Sky Above**. Pick the phones to
+   alert, the kinds of alert and the alert distance.
+4. **Refresh your browser**, so it loads the card.
+5. **Add the radar.** Create a new dashboard with the URL `sky-above`, set the view type to **Panel (single card)** and the
+   view URL to `radar`, then add the **Sky Above** card. With this address, tapping an alert opens the radar.
+6. **Test it.** On the Sky Above device page, press **Sky Above test alert**. It should reach your phone.
 
-| File | Goes to | What it does |
+Your home position comes from **Settings > System > General**. You need the Home Assistant app on each phone, with
+notifications allowed. To put the radar on another dashboard, add the same card there and change the page an alert opens
+under **Sky Above > Configure**.
+
+## Moving from version 1
+
+**Why this is needed:** version 1 was added as a *dashboard card*, and version 2 is an *integration*. Home Assistant keeps
+the type you chose when you added the repository, and an update cannot change it. So you add it again once, as an
+integration. After that, one **Update** button covers everything.
+
+**What happens to your setup**
+
+| | |
+|---|---|
+| Phones, alerts, distances | Copied for you |
+| Sensor names, history, dashboard | Stay the same |
+| Your old files | Kept. One is renamed, none are deleted |
+| Alerts while you switch | Keep working until the last restart |
+| Radar card while you switch | Missing for a few minutes, between steps 2 and 5 |
+
+**Steps** (about 10 minutes)
+
+1. **Make a backup** of Home Assistant.
+2. **Remove the old card.** In **Settings > Marketplace** (**HACS** on older versions), open **Sky Above** and choose
+   **Uninstall** (**Remove** in HACS). Leave the files in `flight_tracker` and `packages` where they are.
+3. **Remove the repository from the list,** under **Custom repositories**. Without this you get "already in the
+   Marketplace" in the next step.
+4. **Add it again as an integration** and download it: steps 1 and 2 of [New users](#new-users-install).
+5. **Add the integration.** Go to **Settings > Devices & services > Add integration > Sky Above**. The title should say
+   **Switch from the older Sky Above**, with your settings filled in. Leave **Turn off the older version for me** on and
+   submit.
+6. **Restart.** Go to **Settings > Repairs**, open the Sky Above item and submit.
+7. **Refresh your browser** and any wall tablets.
+
+If you installed the card by hand instead of with HACS, skip steps 2 and 3, and delete the old entry under
+**Settings > Dashboards > Resources** when you have finished.
+
+**Check these if you changed version 1 yourself**
+- **Other things in `packages/overhead_flights.yaml`, or a different file name:** Sky Above leaves the file alone and asks you
+  to take its part out.
+- **Your own automations or cards** that use `input_number.sky_above_alert_miles` or
+  `input_boolean.sky_above_notable_alerts` need `number.sky_above_alert_miles` and `switch.sky_above_notable_alerts`.
+- **Changes to the alert automations or to `overhead.py`,** such as police callsigns for your country, are not copied.
+
+**To go back:** delete the Sky Above integration, rename `packages/overhead_flights.yaml.disabled` to
+`overhead_flights.yaml`, uninstall version 2, add the repository again as **Dashboard**, and restart.
+
+**Not ready to move?** Version 1 keeps working, and its [guide is here](docs/version-1.md).
+
+## Track a plane or a flight number
+
+Tap a plane on the radar to get an alert the next time it shows up. There are two buttons, because they follow
+different things:
+
+| Button | What it follows | Good for |
 |---|---|---|
-| `flight_tracker/overhead.py` | `/config/flight_tracker/overhead.py` | Fetches the aircraft |
-| `flight_tracker/update_watchlist.py` | `/config/flight_tracker/update_watchlist.py` | Refreshes the Plane-Alert list once a night |
-| `packages/overhead_flights.yaml` | `/config/packages/overhead_flights.yaml` | Sensors, range helper and alert automation |
-| `dist/flight-radar-card.js` | `/config/www/flight-radar/flight-radar-card.js` | The radar card (skip this row if you install the card with HACS, see step 4) |
+| **Track this plane (G-EZBH)** | That exact plane, whatever flight it does | Private jets, warbirds, special paint jobs |
+| **Track this flight number (EZY64TP)** | That callsign, whichever plane flies it | A regular service, such as one a friend takes |
 
-### 2. Switch on packages
-Add this to `configuration.yaml`. If you have no `homeassistant:` section yet, which is common, add both lines as they are, at the left edge on their own lines. The second line is indented by two spaces (spaces, not Tab). If you already have a `homeassistant:` block, add only the `packages:` line inside it, because only one `homeassistant:` section is allowed. If you already load packages from another folder, put `overhead_flights.yaml` there instead.
+- **You only need one.** If you pick both and they match the same plane, you still get a single alert.
+- **When it alerts:** when it comes back into radar range after at least 10 minutes away. That is anywhere in the
+  range you have selected, not only inside the alert distance. A smaller range means a smaller area is watched.
+- **Small private planes** usually show only the plane button, because their callsign is their registration.
+- **Airlines can change callsigns** from day to day, so a flight number may not return. The plane button is surer.
+- **To stop:** tap **Tracked** at the top and tap the one to remove, or tap the plane and press the same button again.
+- **The orange Tracked labels:** the one at the top shows how many you track. The one in the list marks a tracked plane.
 
-```yaml
-homeassistant:
-  packages: !include_dir_named packages
-```
+You can track up to 50. The list is remembered over restarts. Alerts go to the phones you picked at setup.
 
-Optional: the sensor holds a lot of data, so you can keep it out of your history database. If you already have a `recorder:` block, merge this into it.
+Automations can use the `sky_above.track` and `sky_above.untrack` actions.
 
-```yaml
-recorder:
-  exclude:
-    entities:
-      - sensor.flights_overhead
-```
+## Alerts
+- **When:** an aircraft comes inside the alert distance. The radar range must be at least as large.
+- **How often:** at most one alert of each kind every 10 minutes. Nothing is sent for aircraft already there at startup.
+- **Turn kinds on or off** with the switches on the Sky Above device page.
+- **Phones and notable categories:** **Settings > Devices & services > Sky Above > Configure**.
+- **Radio failure (7600)** is common, so it only has a sensor: `binary_sensor.radio_failure_aircraft_overhead`.
+- **Android phones that miss alerts:** give the Home Assistant app unrestricted battery use.
+- **Don't rely on them for safety or security.** Aircraft data is not authenticated, so anyone can send a false callsign.
+  Never connect locks or alarms to it.
 
-### 3. Check and restart
-1. Go to **Settings > Tools > YAML** (**Developer tools > YAML** on older versions) and select **Check configuration**.
-2. Restart Home Assistant.
-3. In **Tools > States**, find `sensor.flights_overhead`. Its state is the number of aircraft in range and its `error` attribute should be empty.
-
-The alert step (5) can be done now or later. Until you do it, Home Assistant may report that the `notify.mobile_app_YOUR_PHONE` action does not exist.
-
-### 4. Add the card
-1. Install the card, either way:
-   - **HACS (recommended):** in HACS open the **⋮** menu, choose **Custom repositories**, add `https://github.com/judevincy/sky-above` with type **Dashboard** (called **Lovelace** in older versions), then download **Sky Above**. HACS adds the resource for you. HACS installs only the card, so the files in step 1 (`overhead.py` and the package) still need copying by hand.
-   - **Manual:** go to **Settings > Dashboards**, open the **⋮** menu, choose **Resources** and add URL `/local/flight-radar/flight-radar-card.js` with type **JavaScript module**.
-2. In **Settings > Dashboards**, add a new dashboard from scratch with the URL `sky-above`.
-3. Open it, edit the view, set **View type** to **Panel (single card)** and the view URL to `radar`.
-4. Add a **Manual** card:
-
-   ```yaml
-   type: custom:flight-radar-card
-   entity: sensor.flights_overhead
-   ```
-
-5. Refresh the browser. In the phone app, close and reopen it if the card does not appear.
-6. **Select the 14 mi range button or larger.** A new install starts at 7 miles.
-
-To show the radar on an existing dashboard instead, add the same card there and see the note about `/sky-above/radar` in step 5.
-
-### 5. Set up phone alerts
-**a. Find your phone's notify action.** Go to **Settings > Tools > Actions** and type `notify.mobile_app`. You will see one entry per phone, such as `notify.mobile_app_pixel_8`.
-
-**b. Send a test** from the same screen. If it does not arrive, fix that before going further.
-
-```yaml
-action: notify.mobile_app_YOUR_PHONE
-data:
-  title: Sky Above test
-  message: Alerts can reach this phone.
-  data:
-    ttl: 0
-    priority: high
-```
-
-**c. Put the name in the package.** In `/config/packages/overhead_flights.yaml`, replace `notify.mobile_app_YOUR_PHONE` with your action. It appears **three times**, in the police/military, emergency and notable aircraft alerts, so change all of them.
-
-**More than one phone?** Create a group in `configuration.yaml`, then use `notify.my_phones` in the package. If you already have a `notify:` block, add the group to it.
-
-```yaml
-notify:
-  - platform: group
-    name: my_phones
-    services:
-      - action: mobile_app_first_phone
-      - action: mobile_app_second_phone
-```
-
-**d. Restart Home Assistant**, then check that **Sky Above - police or military aircraft alert** is listed and on under **Settings > Automations & scenes**.
-
-**How alerts behave**
-- They fire when a police or military aircraft comes within the **alert distance**. **A new install starts at 1 mile, so set it first** (14 is a good start). Your setting is remembered over restarts. To change it (for example to 1 mile for helicopters you can actually see), set the helper **Sky Above alert distance** (`input_number.sky_above_alert_miles`) in **Settings > Devices & services > Helpers**, or on any dashboard.
-- The radar range must be **at least the alert distance**. With an alert distance of 14 miles, a 7 mile radar range means the sensor only holds aircraft about 7 miles out, so alerts only cover that distance.
-- At most one alert every 10 minutes.
-- **Don't rely on them for safety or security.** Aircraft position data is not authenticated, so anyone transmitting a callsign such as `NPAS99` would show up as police. Don't connect locks, alarms or other automations to these alerts.
-- Tapping the alert opens `/sky-above/radar`. If your dashboard has a different URL, change `url` and `clickAction` in the package.
-- Running the automation by hand will not send a test, because there is no aircraft to report. Use the test in step b.
-
-**Emergency-squawk alert (opt-in)**
-- A separate automation, **Sky Above - emergency aircraft alert**, fires when an aircraft squawking **7700** (general emergency) or **7500** (hijack) comes within the alert distance, or when the feed marks a flight as an emergency.
-- **7600** (radio failure) is common enough to be noisy, so it has its own sensor, `binary_sensor.radio_failure_aircraft_overhead`, and is left out of the alert by default. To include it, add that sensor to the automation's trigger list.
-- Squawk codes carry no authentication, just like the position data above, so never wire this alert to locks, alarms or anything safety-critical.
-
-**Notable aircraft (Plane-Alert list)**
-- The list is refreshed **once a night, between 00:15 and 00:30**, by a separate low-priority script. It is only downloaded if it changed. The radar itself never downloads it, and keeps using the last good copy if an update fails.
-- To load it straight away on a new install, run the action `shell_command.sky_above_update_watchlist` once in **Settings > Tools > Actions**.
-- Listed aircraft get a ★ label. Click **★ Notable** at the top to show only those.
-- For phone alerts, turn on `input_boolean.sky_above_notable_alerts`. It is off by default. It uses the same alert distance.
-- Alerts cover Historic, Flying Doctors (air ambulance), Aerobatic Teams, Coastguard and Royal Aircraft. To change that, edit the category list in the package. Names must match [the list's categories](https://github.com/sdr-enthusiasts/plane-alert-db) exactly.
-- The list is made by volunteers and can be wrong or out of date.
-
-**Android phones that miss alerts:** set the Home Assistant app to unrestricted battery use and turn off "sleeping apps" for it.
+<img src="docs/alert-s24.jpg" alt="Phone notification: Police helicopter overhead" width="380"> <img src="docs/alert-military-s24.jpg" alt="Phone notification: Military aircraft overhead" width="380">
 
 ## Using the card
 | Feature | How |
 |---|---|
 | Range | 7, 14, 29 and 58 mile buttons. The last one you picked is remembered per browser |
-| Filter | Click **Airline**, **Private**, **Military** or **Police** at the top to show only that type on the radar and in the list. Click it again, or **In the sky**, to show everything. Remembered per browser |
+| Filter | Click a type at the top, such as **Airline** or **Military**, to show only that type on the radar and in the list. Click it again, or **In the sky**, to show everything. Remembered per browser |
 | Charter / other | Company jets, charters and flying schools that use airline-style callsigns. They fly somewhere different each time, so free sources have no route for them and the card says "No public route". Private planes flying under their registration get the same wording |
 | Zoom | Mouse wheel or pinch. Double-click to reset |
-| Aircraft details | Tap a plane or a list entry, then **Live map** for its track |
-| Alert distance | **ALERT − / +** in the card header sets `input_number.sky_above_alert_miles`. A dashed pink ring on the radar shows the distance. Needs the package from this repo, because the card only shows the control when that helper exists |
+| Aircraft details | Tap a plane or a list entry to see its details, track it, or open the **Live map** |
+| Alert distance | **ALERT − / +** at the top sets how close an aircraft must come before you get an alert. A dashed pink ring shows it on the radar |
 | Map layer | **MAP ON/OFF** button, remembered per browser |
 | Compass mode | **COMPASS** button. Needs an `https://` address (Nabu Casa, a Cloudflare tunnel, DuckDNS and similar all work) and a phone with a compass. On a local `http://` address the radar works but the button explains that it needs https. Tested on Android over https |
 
@@ -175,40 +159,22 @@ map: false                        # optional, removes the map and its button
 ## Troubleshooting
 | Problem | Check |
 |---|---|
-| `Custom element doesn't exist: flight-radar-card` | The resource URL and type in step 4, then refresh the browser |
-| `Entity sensor.flights_overhead not found` | Packages are switched on (step 2) and you restarted |
+| "Already in the Marketplace" | The old card is still on the list. See steps 2 and 3 of [Moving from version 1](#moving-from-version-1) |
+| Sky Above is not under **Add integration** | You added it as Dashboard, not Integration, or a restart is still waiting |
+| Sky Above has no entities | It is waiting for the restart. Look under **Settings > Repairs** |
+| `Custom element doesn't exist: flight-radar-card` | Refresh the browser. In the phone app, close and reopen it |
+| No Track buttons | You are still on version 1, or the browser holds the old card. Refresh it |
 | `No live data` | Home Assistant can reach `opendata.adsb.fi` and `api.adsb.lol` |
-| `Route not known` on most airline flights | Home Assistant can reach `vrs-standing-data.adsb.lol` and `api.adsbdb.com`. Charter, training, helicopter and private flights usually have no route |
-| No range buttons | `input_number.sky_above_radius` exists. It comes from the package |
-| No aircraft | Select a larger range, and check your home location |
-| No alerts | The phone test in step 5b works, the automation is on, and the radar range is at least the alert distance, which is 1 mile on a new install |
-
-## Sharing screenshots
-The radar is centred on your home. A zoomed-in screenshot, especially with the map layer on, can show where you live. Use a wide range (58 miles), or turn the map off, before you share one.
-
-## Updating
-If you installed the card with HACS, update it from HACS. Copy the other new files over the old ones. Re-apply your notify action if you replaced the package file. Restart. For a manual card install, change the resource URL to `/local/flight-radar/flight-radar-card.js?v=2` (raise the number each time) so browsers load the new card.
-
-## Removing
-Delete the dashboard and the resource, delete the four files (and `cache.json`, `last.json` and `watchlist.db` in `/config/flight_tracker`), then restart. Remove the recorder and notify lines if you added them.
-
-## Alert example
-<img src="docs/alert-s24.jpg" alt="Phone notification: Police helicopter overhead, UKP41, 13.9 miles away" width="400"> <img src="docs/alert-military-s24.jpg" alt="Phone notification: Military aircraft overhead, IRL283 Irish Air Corps, 13.1 miles away" width="400">
-
-Left: a police helicopter alert (22 Dec 2026). Right: a military aircraft alert (23 Dec 2026).
+| `No public route` | Normal for private, charter and training flights |
+| No aircraft | Choose a larger range and check your home location |
+| No alerts | The test alert arrives, the switch is on, and the range is at least the alert distance |
 
 ## Notes
-- Home position is read from `zone.home` and rounded to about 1 km before it is sent to the flight feeds.
-- **Police alerts are confirmed working.** On 22 Dec 2026 a real police helicopter (NPAS UKP41) triggered the alert and it showed up on an Android phone, as in the pictures under "Alert example". Please report what you see. Military alerts work too: on 23 Dec 2026 an Irish Air Corps Pilatus PC-12 (IRL283) triggered one.
-- Alerts are sent at high priority so Android phones show them at once.
-- The card loads its fonts from Google Fonts.
-- Police aircraft on the Plane-Alert list are recognised in any country. For the rest, detection uses UK patterns. For other countries, edit the `classify` function in `/config/flight_tracker/overhead.py`. This line marks an aircraft as police if its registration starts with `G-POL`, its callsign starts with `UKP` or `NPAS`, or its owner name contains "police":
-
-  ```python
-  if reg.startswith("G-POL") or call.startswith(("UKP", "NPAS")) or "police" in low:
-  ```
-
-  Tap a police helicopter in the radar list to see its registration, callsign and owner, then add what you see (for example another callsign prefix inside the brackets, or another word to match in the owner name). No restart is needed, because the script runs again on every refresh. The ambulance rule on the next line works the same way. Military detection uses a flag in the data and is not country specific.
+- **Privacy:** only your position rounded to about 1 km, and the codes and callsigns of nearby aircraft, leave your home. The
+  map layer and fonts load from OpenStreetMap and Google Fonts.
+- **Sharing screenshots:** the radar is centred on your home. Use the 58 mile range, or turn the map off.
+- **Outside the UK:** police aircraft on the Plane-Alert list are recognised everywhere. The other police and ambulance rules
+  use UK callsigns for now.
 - Data: [adsb.fi](https://adsb.fi) (personal, non-commercial use), adsb.lol, adsbdb.com. Check their terms. Routes come from [Virtual Radar Server's standing data](https://github.com/vradarserver/standing-data) (CC0), served by adsb.lol, with adsbdb.com as the fallback. Notable aircraft come from [Plane-Alert](https://github.com/sdr-enthusiasts/plane-alert-db) by SDR-Enthusiasts and contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Your Home Assistant downloads it directly, and it is not included in this repository.
 
 ## Support

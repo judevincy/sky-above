@@ -1,0 +1,140 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sky Above",
+        "description": "A live radar of the planes over your house. Everything here can be changed later.",
+        "data": {
+          "notify": "Phones to alert",
+          "alerts": "Alerts",
+          "alert_miles": "Alert distance"
+        },
+        "data_description": {
+          "notify": "Leave empty for no phone alerts.",
+          "alert_miles": "Alerts are sent when an aircraft comes closer than this."
+        }
+      },
+      "switch": {
+        "title": "Switch from the older Sky Above",
+        "description": "The older version was found and its settings are filled in below. It keeps working until you restart Home Assistant.\n\nYour old files are not deleted.",
+        "data": {
+          "notify": "Phones to alert",
+          "alerts": "Alerts",
+          "alert_miles": "Alert distance",
+          "switch_old": "Turn off the older version for me"
+        },
+        "data_description": {
+          "switch_old": "Renames packages/overhead_flights.yaml to overhead_flights.yaml.disabled. To go back, remove Sky Above here, rename the file back and restart."
+        }
+      },
+      "switch_by_hand": {
+        "title": "Switch from the older Sky Above",
+        "description": "The older version was found and its settings are filled in below. It keeps working until you remove it.\n\nIts package file could not be turned off for you, because it was not in the usual place or also holds other things: {extras}. After this, remove the Sky Above parts yourself and restart Home Assistant.",
+        "data": {
+          "notify": "Phones to alert",
+          "alerts": "Alerts",
+          "alert_miles": "Alert distance"
+        }
+      }
+    },
+    "error": {
+      "rename_failed": "The old package file could not be renamed. Untick the last option and remove the file yourself."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sky Above",
+        "data": {
+          "notify": "Phones to alert",
+          "categories": "Notable aircraft to alert for",
+          "url": "Page an alert opens"
+        },
+        "data_description": {
+          "categories": "Category names come from the Plane-Alert list. Flying Doctors are air ambulances.",
+          "url": "The address of the dashboard with your radar."
+        }
+      }
+    }
+  },
+  "selector": {
+    "alerts": {
+      "options": {
+        "police_military": "Police and military",
+        "emergency": "Emergency (7700 and 7500)",
+        "notable": "Notable aircraft, such as warbirds and air ambulances"
+      }
+    },
+    "kind": {
+      "options": {
+        "aircraft": "Plane",
+        "flight": "Flight number"
+      }
+    }
+  },
+  "issues": {
+    "remove_old": {
+      "title": "Remove the older Sky Above to finish switching",
+      "description": "The older Sky Above package is still running, so the new one is waiting. The older one keeps working for now.\n\nRemove or rename `packages/overhead_flights.yaml` (or the Sky Above parts of it), then restart Home Assistant."
+    },
+    "restart": {
+      "title": "Restart to finish switching to the new Sky Above",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Restart Home Assistant",
+            "description": "The older version is turned off and stops after a restart. The new one then takes over with the same settings and entity names.\n\nSubmit to restart Home Assistant now."
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "track": {
+      "name": "Track",
+      "description": "Sends an alert when a plane or flight number comes back into radar range.",
+      "fields": {
+        "kind": {
+          "name": "Kind",
+          "description": "One plane, whatever it flies, or one flight number, whichever plane flies it."
+        },
+        "id": {
+          "name": "ID",
+          "description": "The six-character code of the plane, or the callsign of the flight."
+        },
+        "label": {
+          "name": "Name",
+          "description": "What to call it in the alert."
+        }
+      }
+    },
+    "untrack": {
+      "name": "Stop tracking",
+      "description": "Stops the alerts for a plane or flight number.",
+      "fields": {
+        "kind": {
+          "name": "Kind",
+          "description": "One plane, whatever it flies, or one flight number, whichever plane flies it."
+        },
+        "id": {
+          "name": "ID",
+          "description": "The six-character code of the plane, or the callsign of the flight."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "no_phones": {
+      "message": "Choose a phone first: Settings > Devices & services > Sky Above > Configure."
+    },
+    "no_fixed_id": {
+      "message": "This plane does not send a fixed code, so it cannot be recognised later. Track the flight number instead."
+    },
+    "too_many": {
+      "message": "You can track up to {most} planes and flight numbers. Remove one first."
+    },
+    "not_running": {
+      "message": "Sky Above is not running yet. Look under Settings > Repairs."
+    }
+  }
+}

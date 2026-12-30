@@ -1,0 +1,32 @@
+track:
+  fields:
+    kind:
+      required: true
+      default: aircraft
+      selector:
+        select:
+          options: [aircraft, flight]
+          translation_key: kind
+    id:
+      required: true
+      example: 4d0123
+      selector:
+        text:
+    label:
+      example: LX-FLS
+      selector:
+        text:
+untrack:
+  fields:
+    kind:
+      required: true
+      default: aircraft
+      selector:
+        select:
+          options: [aircraft, flight]
+          translation_key: kind
+    id:
+      required: true
+      example: 4d0123
+      selector:
+        text:

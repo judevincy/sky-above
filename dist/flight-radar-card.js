@@ -23,7 +23,9 @@ h1{margin:0;font:900 26px Orbitron,sans-serif;letter-spacing:3px;text-shadow:0 0
 .live{display:flex;gap:6px;align-items:center;font:700 12px Orbitron,sans-serif;color:var(--gn)}
 .live i{width:8px;height:8px;border-radius:50%;background:var(--gn);box-shadow:0 0 8px var(--gn);animation:pulse 1.4s infinite}
 .tag{font:12px "Share Tech Mono",monospace;color:var(--pk)}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+/* two fixed rows: title and controls, then the filters, so nothing jumps when a label comes or goes */
+.ctl{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-left:auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;width:100%}
 .chip,.badge{clip-path:${CUT};background:color-mix(in srgb,var(--c) 20%,#10021f);color:var(--c);padding:3px 10px;font:700 12px Orbitron,sans-serif;text-transform:uppercase}
 .chip[data-kind]{cursor:pointer;border:0}
 .chip[data-kind].on{background:var(--c);color:#0a0118}
@@ -49,6 +51,7 @@ h1{margin:0;font:900 26px Orbitron,sans-serif;letter-spacing:3px;text-shadow:0 0
 .pop dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0;font-size:15px}
 .pop dt{color:#8fa9c2}.pop dd{margin:0;font-weight:700}
 .pop a{display:block;text-align:center;padding:10px;background:var(--c);color:#0a0118;font:700 13px Orbitron,sans-serif;text-decoration:none}
+.pop .trk{display:grid;gap:6px;margin:8px 0}.pop .trk button{cursor:pointer;padding:9px;border:1px solid var(--or);background:none;color:var(--or);font:700 12px Orbitron,sans-serif}.pop .trk button.on{background:var(--or);color:#0a0118}.pop .trk button:disabled{opacity:.5}.pop .trk small{color:#8fa9c2;font-size:13px}.pop .trk .err{color:var(--pk)}
 .pop a.more{margin-top:8px;background:none;border:1px solid var(--c);color:var(--c)}
 .scope{display:flex;flex-direction:column;gap:10px;align-items:center;min-width:0}
 .compass,.maptog{cursor:pointer;border:1px solid var(--cy);clip-path:${CUT};background:#10021f;color:var(--cy);padding:8px 14px;font:700 12px Orbitron,sans-serif}
@@ -96,7 +99,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;ali
 .empty{padding:20px;text-align:center;font:14px Orbitron,sans-serif;color:var(--cy)}
 footer{margin-top:12px;font:12px "Share Tech Mono",monospace;color:#8fa9c2}
 footer a{color:var(--cy)}
-@container (max-width:760px){main{grid-template-columns:minmax(0,1fr)}.scope{width:100%;max-width:520px;justify-self:center}h1{font-size:20px}.chips{margin-left:0}}
+@container (max-width:760px){main{grid-template-columns:minmax(0,1fr)}.scope{width:100%;max-width:520px;justify-self:center}h1{font-size:20px}.ctl{margin-left:0}}
 @container (max-width:600px){
 .wrap{padding:10px 10px calc(72px + env(safe-area-inset-bottom))}
 header{gap:5px;margin-bottom:8px}h1{font-size:17px;letter-spacing:2px}.tag{display:none}
@@ -120,9 +123,13 @@ class FlightRadarCard extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
-    const range = hass.states["input_number.sky_above_radius"];
+    // the integration has number entities, the older package has input_number helpers
+    this._ids = {};
+    for (const [key, name] of [["radius", "sky_above_radius"], ["alert", "sky_above_alert_miles"]])
+      this._ids[key] = [`number.${name}`, `input_number.${name}`].find((id) => hass.states[id] && !["unavailable", "unknown"].includes(hass.states[id].state));
+    const range = hass.states[this._ids.radius];
     this._range = range ? Number(range.state) : null;
-    const al = hass.states["input_number.sky_above_alert_miles"];
+    const al = hass.states[this._ids.alert];
     this._alert = al && !isNaN(Number(al.state)) ? { v: Number(al.state), min: Number(al.attributes.min) || 1, max: Number(al.attributes.max) || 50 } : null;
     if (this._range !== null && !this._restored) {
       // restore the range this browser used last time
@@ -131,18 +138,26 @@ class FlightRadarCard extends HTMLElement {
       try { saved = Number(localStorage.getItem("sky-above-range")); } catch (e) {}
       if ([6, 12, 25, 50].includes(saved) && saved !== this._range) { this._view = saved * 1.15078; this._rangeReq = saved; this._setRange(saved); }
     }
+    // only the integration can track, so the buttons stay hidden with the older package
+    const tr = hass.states["sensor.sky_above_tracked"];
+    this._tracked = tr && Array.isArray(tr.attributes.items) ? tr.attributes.items : null;
     const st = hass.states[this._config.entity];
     const a = st ? st.attributes : {};
-    const key = st ? `${a.updated}|${a.error}|${st.state}|${this._range}|${this._alert ? this._alert.v : ""}` : "missing";
+    const key = st ? `${a.updated}|${a.error}|${st.state}|${this._range}|${this._alert ? this._alert.v : ""}|${JSON.stringify(this._tracked)}` : "missing";
     if (key === this._seen) return;
     this._seen = key;
     this._build();
     this._draw(st ? a : { error: `Entity ${this._config.entity} not found` });
   }
   getCardSize() { return 12; }
+  static getStubConfig() { return { entity: "sensor.flights_overhead" }; }
+  _setNumber(id, value) {
+    return this._hass.callService(id.split(".")[0], "set_value", { entity_id: id, value });
+  }
   async _setRange(nm) {
+    if (!this._ids.radius) return;
     try { localStorage.setItem("sky-above-range", String(nm)); } catch (e) {}
-    await this._hass.callService("input_number", "set_value", { entity_id: "input_number.sky_above_radius", value: nm });
+    await this._setNumber(this._ids.radius, nm);
     await this._hass.callService("homeassistant", "update_entity", { entity_id: this._config.entity });
   }
   _build() {
@@ -165,7 +180,10 @@ class FlightRadarCard extends HTMLElement {
     if (!this._listening) this._listening = true, root.addEventListener("click", (e) => {
       if (e.target.closest(".maptog")) return this._mapToggle();
       if (e.target.closest(".compass")) return this._compass(!this._onTurn);
-      if (e.target.closest(".close")) return this._select(null);
+      if (e.target.closest(".close")) { this._list = false; return this._select(null); }
+      const trk = e.target.closest("[data-track]");
+      if (trk) return this._track(trk);
+      if (e.target.closest("[data-tracklist]")) { this._list = !this._list; return this._select(null); }
       const bump = e.target.closest("[data-alert]");
       if (bump) return this._bumpAlert(Number(bump.dataset.alert));
       const kind = e.target.closest("[data-kind]");
@@ -313,14 +331,14 @@ class FlightRadarCard extends HTMLElement {
   disconnectedCallback() {
     if (this._onTurn) this._compass(false);
   }
-  // Alert distance: the aircraft alerts fire inside this many miles. Stored in input_number.sky_above_alert_miles.
+  // Alert distance: the aircraft alerts fire inside this many miles. Stored in sky_above_alert_miles.
   _bumpAlert(d) {
     const a = this._alert;
     if (!a) return;
     const v = Math.max(a.min, Math.min(a.max, a.v + d));
     if (v === a.v) return;
     this._alert = { ...a, v };
-    this._hass.callService("input_number", "set_value", { entity_id: "input_number.sky_above_alert_miles", value: v });
+    this._setNumber(this._ids.alert, v);
     if (this._a) this._draw(this._a);
   }
   // Filter by type: click a chip to show only that type, click it again (or "In the sky") to show all.
@@ -329,7 +347,25 @@ class FlightRadarCard extends HTMLElement {
     try { localStorage.setItem("sky-above-filter", this._filter || ""); } catch (e) {}
     if (this._a) this._draw(this._a);
   }
+  _isTracked(kind, id) {
+    return (this._tracked || []).some((t) => t.kind === kind && t.id.toUpperCase() === String(id).toUpperCase());
+  }
+  _trackButton(kind, id, label, text) {
+    const on = this._isTracked(kind, id);
+    return `<button data-track="${kind}" data-id="${esc(id)}" data-label="${esc(label)}" class="${on ? "on" : ""}" aria-pressed="${on}">${on ? "✓ TRACKING" : "◎ TRACK THIS"} ${text}</button>`;
+  }
+  async _track(b) {
+    const { track: kind, id, label } = b.dataset;
+    const on = this._isTracked(kind, id);
+    b.disabled = true;
+    this._trackError = "";
+    try { await this._hass.callService("sky_above", on ? "untrack" : "track", on ? { kind, id } : { kind, id, label }); }
+    catch (err) { this._trackError = (err && err.message) || "That did not work."; }
+    this._mark();
+  }
   _select(hex) {
+    if (hex) this._list = false;
+    if (hex !== this._sel) this._trackError = "";
     this._sel = hex;
     this._mark();
   }
@@ -338,6 +374,14 @@ class FlightRadarCard extends HTMLElement {
     for (const el of root.querySelectorAll("[data-hex]")) el.classList.toggle("sel", el.dataset.hex === this._sel);
     const pop = root.querySelector(".pop");
     const f = (this._flights || []).find((x) => x.hex === this._sel);
+    if (!this._sel && this._list && this._tracked && this._tracked.length) {
+      pop.hidden = false;
+      pop.style.setProperty("--c", "var(--or)");
+      pop.innerHTML = `<button class="close" aria-label="Close">✕</button><div class="call">TRACKED</div>
+        <div class="trk"><small>You get an alert when one comes back into radar range. Tap one to stop.</small>${this._tracked.map((t) =>
+          this._trackButton(t.kind, t.id, t.label, `${t.kind === "flight" ? "FLIGHT NUMBER" : "PLANE"} (${esc(t.label)})`)).join("")}${this._trackError ? `<span class="err">${esc(this._trackError)}</span>` : ""}</div>`;
+      return;
+    }
     if (!this._sel) { pop.hidden = true; return; }
     pop.hidden = false;
     pop.style.setProperty("--c", `var(--${({ airline: "cy", charter: "vi", private: "ye", military: "pk", police: "bl", ambulance: "gn" })[f?.kind] || "cy"})`);
@@ -361,7 +405,12 @@ class FlightRadarCard extends HTMLElement {
       ["Distance", `${f.miles} mi ${compass(f.bearing)}`],
       ["Squawk", (f.squawk || "Not shared") + (f.emergency ? " · EMERGENCY" : "")],
     ];
-    pop.innerHTML = `${close}<div class="call">${esc(f.flight)}</div><div class="who">${esc(f.who)}</div>
+    const name = f.reg || f.flight;
+    const plain = (v) => String(v).replace(/[^a-z0-9]/gi, "").toUpperCase();
+    const track = !this._tracked ? "" : `<div class="trk">${f.hex.startsWith("~") ? "" : this._trackButton("aircraft", f.hex, name, `PLANE (${esc(name)})`)}${
+      plain(f.flight) === plain(f.reg) ? "" : this._trackButton("flight", f.flight, f.flight, `FLIGHT NUMBER (${esc(f.flight)})`)}${
+      this._trackError ? `<span class="err">${esc(this._trackError)}</span>` : ""}<small>Get an alert when it comes back into range.</small></div>`;
+    pop.innerHTML = `${close}<div class="call">${esc(f.flight)}</div><div class="who">${esc(f.who)}</div>${track}
       ${photo ? `<img src="${esc(photo)}" alt="">` : ""}<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
       <a href="https://globe.adsb.fi/?icao=${encodeURIComponent(f.hex)}" target="_blank" rel="noopener">LIVE MAP ↗</a>${link ? `<a class="more" href="${esc(link)}" target="_blank" rel="noopener noreferrer">ABOUT THIS AIRCRAFT ↗</a>` : ""}`;
   }
@@ -391,9 +440,9 @@ class FlightRadarCard extends HTMLElement {
       return `<span class="chip${on ? " on" : this._filter ? " dim" : ""}" data-kind="${kind}" style="--c:var(${c})" title="Show only ${label.toLowerCase()}">${label} ${n}</span>`;
     };
     $("header").innerHTML = `<h1>${esc(this._config.title)}</h1><span class="live"><i></i>LIVE</span><span class="tag">AIRSPACE SCAN // ACTIVE</span>
-      <span class="chips">${chip("In the sky", inRange.length, "--cy", "all")}${chip("Airline", counts.airline || 0, "--cy", "airline")}${counts.charter ? chip("Charter", counts.charter, "--vi", "charter") : ""}${chip("Private", counts.private || 0, "--ye", "private")}${chip("Military", counts.military || 0, "--pk", "military")}${chip("Police", counts.police || 0, "--bl", "police")}${counts.ambulance ? chip("Ambulance", counts.ambulance, "--gn", "ambulance") : ""}${counts.notable ? chip("★ Notable", counts.notable, "--or", "notable") : ""}</span>
-      ${this._range === null ? "" : `<span class="range">RANGE ${[6, 12, 25, 50].map((n) => `<button data-nm="${n}" class="${Math.abs(n * 1.15078 - max) < max * 0.08 ? "on" : ""}">${Math.round(n * 1.15078)} mi</button>`).join("")}${[6, 12, 25, 50].some((n) => Math.abs(n * 1.15078 - max) < max * 0.08) ? "" : `<b class="view">${max < 10 ? max.toFixed(1) : Math.round(max)} mi</b>`}</span>`}
-      ${this._alert ? `<span class="alertset" title="Alerts fire for police, military and emergency aircraft inside this distance">ALERT<button data-alert="-1" aria-label="Alert distance down">−</button><b>${this._alert.v} mi</b><button data-alert="1" aria-label="Alert distance up">+</button></span>` : ""}
+      <span class="ctl">${this._range === null ? "" : `<span class="range">RANGE ${[6, 12, 25, 50].map((n) => `<button data-nm="${n}" class="${Math.abs(n * 1.15078 - max) < max * 0.08 ? "on" : ""}">${Math.round(n * 1.15078)} mi</button>`).join("")}${[6, 12, 25, 50].some((n) => Math.abs(n * 1.15078 - max) < max * 0.08) ? "" : `<b class="view">${max < 10 ? max.toFixed(1) : Math.round(max)} mi</b>`}</span>`}
+      ${this._alert ? `<span class="alertset" title="Alerts fire for police, military and emergency aircraft inside this distance">ALERT<button data-alert="-1" aria-label="Alert distance down">−</button><b>${this._alert.v} mi</b><button data-alert="1" aria-label="Alert distance up">+</button></span>` : ""}</span>
+      <span class="chips">${chip("In the sky", inRange.length, "--cy", "all")}${chip("Airline", counts.airline || 0, "--cy", "airline")}${counts.charter ? chip("Charter", counts.charter, "--vi", "charter") : ""}${chip("Private", counts.private || 0, "--ye", "private")}${chip("Military", counts.military || 0, "--pk", "military")}${chip("Police", counts.police || 0, "--bl", "police")}${counts.ambulance ? chip("Ambulance", counts.ambulance, "--gn", "ambulance") : ""}${counts.notable ? chip("★ Notable", counts.notable, "--or", "notable") : ""}${this._tracked && this._tracked.length ? `<span class="chip" data-tracklist style="--c:var(--or);cursor:pointer" title="Show what you track">◎ Tracked ${this._tracked.length}</span>` : ""}</span>
       ${a.error ? `<span class="error">${esc(a.error)}</span>` : ""}`;
     if (this._lastMax !== undefined && Math.abs(this._lastMax - max) > 0.001) this._snap();
     this._lastMax = max;
@@ -430,7 +479,7 @@ class FlightRadarCard extends HTMLElement {
       const alt = typeof f.alt_ft === "number" ? `${(f.alt_ft / 1000).toFixed(1)}k ft ${f.climb > 0 ? "▲" : f.climb < 0 ? "▼" : ""}` : "height ?";
       return `<div class="flight" data-hex="${esc(f.hex)}" style="--c:${color(f.kind)}"><div class="bar"></div><div class="info">
         <div class="top"><span class="call">${esc(f.flight)}</span><span class="iata">${esc(f.iata)}</span>
-        <span class="badge" style="--c:${color(f.kind)}">${f.heli ? "Helicopter · " : ""}${esc(KIND[f.kind])}${f.emergency ? " · EMERGENCY " + esc(f.squawk) : ""}</span>${f.notable && CATEGORY[f.notable] !== KIND[f.kind] ? `<span class="badge star">★ ${esc(CATEGORY[f.notable] || f.notable)}</span>` : ""}</div>
+        <span class="badge" style="--c:${color(f.kind)}">${f.heli ? "Helicopter · " : ""}${esc(KIND[f.kind])}${f.emergency ? " · EMERGENCY " + esc(f.squawk) : ""}</span>${f.notable && CATEGORY[f.notable] !== KIND[f.kind] ? `<span class="badge star">★ ${esc(CATEGORY[f.notable] || f.notable)}</span>` : ""}${this._isTracked("aircraft", f.hex) || this._isTracked("flight", f.flight) ? `<span class="badge star">◎ Tracked</span>` : ""}</div>
         <div class="who">${esc(f.who)}</div>
         <div class="route">${f.dest_code || f.origin ? `${place(f.origin_code, f.origin)} → ${place(f.dest_code, f.dest)}` : esc(f.dest)}</div>
         <div class="data">${alt} · ${typeof f.mph === "number" ? f.mph + " mph" : "speed ?"} · ${esc(f.type)} ${esc(f.reg)}</div></div>
@@ -438,7 +487,10 @@ class FlightRadarCard extends HTMLElement {
         <span class="dist">${esc(f.miles)} mi ${compass(f.bearing)}</span></div></div>`;
     }).join("") || `<div class="empty">NO ${this._filter ? esc(KIND[this._filter] || "Notable").toUpperCase() + " " : ""}AIRCRAFT IN RANGE</div>`;
     this._mark();
-    $("footer").innerHTML = `Updated ${esc(a.updated || "never")} · Radius ${max < 10 ? max.toFixed(1) : Math.round(max)} mi${this._zoom > 1.01 ? ` (zoomed ×${this._zoom.toFixed(1)}, double-click to reset)` : ""} · Data: <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, adsb.lol, adsbdb.com, <a href="https://github.com/sdr-enthusiasts/plane-alert-db" target="_blank" rel="noopener">Plane-Alert</a>${this._mapOn() ? ' · Map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' : ""}`;
+    $("footer").innerHTML = `Updated ${esc(a.updated || "never")} · Radius ${max < 10 ? max.toFixed(1) : Math.round(max)} mi${this._zoom > 1.01 ? ` (zoomed ×${this._zoom.toFixed(1)}, double-click to reset)` : ""} · Data: <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, adsb.lol, adsbdb.com, <a href="https://github.com/sdr-enthusiasts/plane-alert-db" target="_blank" rel="noopener">Plane-Alert</a>${this._mapOn() ? ' · Map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' : ""}${this._ids.radius?.startsWith("input_number.") ? ` · <a href="https://github.com/judevincy/sky-above#moving-from-version-1" target="_blank" rel="noopener" style="color:var(--or)">Sky Above 2 is out: no more copying files</a>` : ""}`;
   }
 }
-customElements.define("flight-radar-card", FlightRadarCard);
+if (!customElements.get("flight-radar-card")) customElements.define("flight-radar-card", FlightRadarCard);
+window.customCards = window.customCards || [];
+if (!window.customCards.some((c) => c.type === "flight-radar-card"))
+  window.customCards.push({ type: "flight-radar-card", name: "Sky Above", description: "Live radar of the planes over your house" });

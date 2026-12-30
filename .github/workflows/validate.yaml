@@ -9,11 +9,28 @@ on:
 
 jobs:
   hacs:
-    name: HACS
+    name: HACS (${{ matrix.category }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # the card for version 1 users, the integration for everyone else
+        category: [plugin, integration]
     steps:
       - uses: actions/checkout@v4
       - name: HACS validation
         uses: hacs/action@main
         with:
-          category: plugin
+          category: ${{ matrix.category }}
+  hassfest:
+    name: Hassfest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+  card:
+    name: Both copies of the card match
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmp dist/flight-radar-card.js custom_components/sky_above/www/flight-radar-card.js

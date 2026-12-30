@@ -1,0 +1,394 @@
+"""Fetch, look up and sort the aircraft near home. Plain blocking code, run in an executor."""
+import json, math, os, re, sqlite3, time, urllib.error, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+UA = "sky-above/2 (+https://github.com/judevincy/sky-above)"
+TIMEOUT = 6
+FI = "https://opendata.adsb.fi/api/v2/lat/{}/lon/{}/dist/{}"
+LOL = "https://api.adsb.lol/v2/lat/{}/lon/{}/dist/{}"
+DB = "https://api.adsbdb.com/v0/{}/{}"
+ROUTES = "https://vrs-standing-data.adsb.lol/routes/{}/{}.json"
+HELI_TYPES = {"EC20","EC30","EC35","EC45","EC55","EC75","H135","H145","H160","H175","A109","A119",
+    "A139","A169","A189","S61","S70","S76","S92","B06","B105","B212","B412","B429","B505","R22",
+    "R44","R66","EXPL","H47","CH47","H64","H60","NH90","PUMA","AS32","AS50","AS55","AS65","GAZL",
+    "LYNX","WILD","MRLN","EH10","G2CA","EN28","EN48"}
+
+
+# Charter companies by callsign, each checked by hand. adsbdb.com cannot be used for this: it still
+# gives JFU to Jet4you of Morocco, for example. Only used when no owner is known.
+CHARTER = {"JFU": "Jetfly Aviation UK", "JFA": "Jetfly Aviation", "NJU": "NetJets UK"}
+
+MAX_BYTES = 5_000_000
+NUMBERS = ("lat", "lon", "gs", "track", "true_heading", "baro_rate", "geom_rate",
+           "alt_geom", "dbFlags")
+STRINGS = ("hex", "flight", "r", "t", "desc", "ownOp", "squawk", "category", "emergency")
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None  # urllib then raises HTTPError
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+
+
+def get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+    with OPENER.open(req, timeout=TIMEOUT) as r:
+        raw = r.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError("response too large")
+    return json.loads(raw)
+
+
+def clean(p):
+    """Drop fields with the wrong type, so one bad record cannot stop the script."""
+    if not isinstance(p, dict):
+        return {}
+    p = dict(p)
+    for keys, kind in ((NUMBERS, (int, float)), (STRINGS, str)):
+        for k in keys:
+            if k in p and (not isinstance(p[k], kind) or isinstance(p[k], bool)):
+                del p[k]
+    if not isinstance(p.get("dbFlags", 0), int):
+        del p["dbFlags"]  # used as a bit mask by classify(), so it must be a whole number
+    return p
+
+
+def load(path, default):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def save(path, data):
+    tmp = "{}.{}.tmp".format(path, os.getpid())
+    with open(tmp, "w") as f:
+        json.dump(data, f)
+    os.replace(tmp, path)
+
+
+def feed(lat, lon, nm):
+    errors = []
+    for url in (FI, LOL, FI):
+        try:
+            if errors:
+                time.sleep(1)  # adsb.fi allows 1 request a second
+            data = get(url.format(lat, lon, nm))
+            items = data.get("aircraft", data.get("ac"))
+            if not isinstance(items, list):
+                raise ValueError("no aircraft list")
+            return items, None
+        except Exception as e:
+            errors.append(type(e).__name__)
+    return None, "No live data ({})".format(", ".join(errors))
+
+
+def next_pause(state, ok, now):
+    """Fetch pause after repeated feed failures: none for 2 failures in a row, then 30 s, doubling to 5 min."""
+    if ok:
+        return {"fails": 0, "until": 0}
+    fails = int(state.get("fails", 0)) + 1
+    wait = 0 if fails < 3 else min(300, 30 * 2 ** (fails - 3))
+    return {"fails": fails, "until": now + wait}
+
+
+def dist_nm(a, b, c, d):
+    p1, p2 = math.radians(a), math.radians(c)
+    h = (math.sin((p2 - p1) / 2) ** 2
+         + math.cos(p1) * math.cos(p2) * math.sin(math.radians(d - b) / 2) ** 2)
+    return 3440.065 * 2 * math.asin(min(1, math.sqrt(h)))
+
+
+def bearing(a, b, c, d):
+    p1, p2, dl = math.radians(a), math.radians(c), math.radians(d - b)
+    y = math.sin(dl) * math.cos(p2)
+    x = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl)
+    return round((math.degrees(math.atan2(y, x)) + 360) % 360)
+
+
+def route_airports(res):
+    """Airports of one adsb.lol route, in flying order and in the adsbdb.com airport format."""
+    stops = []
+    for a in res["_airports"]:
+        if not all(isinstance(a[k], (int, float)) for k in ("lat", "lon")):
+            raise ValueError("bad airport")
+        stops.append({"latitude": a["lat"], "longitude": a["lon"], "name": a.get("name") or "",
+                      "municipality": a.get("location") or "", "iata_code": a.get("iata") or "",
+                      "icao_code": a.get("icao") or ""})
+    return stops
+
+
+def lookup(job):
+    """Returns (key, data or None, cacheable)."""
+    kind, ident = job
+    try:
+        if kind == "route":
+            return kind + ":" + ident, route_airports(get(ROUTES.format(ident[:2], ident))), True
+        res = get(DB.format(kind, urllib.parse.quote(ident)))["response"]
+        return kind + ":" + ident, res["aircraft" if kind == "aircraft" else "flightroute"], True
+    except urllib.error.HTTPError as e:
+        return kind + ":" + ident, None, e.code == 404
+    except Exception:
+        return kind + ":" + ident, None, False
+
+
+def fresh(cache, key, now):
+    e = cache.get(key)
+    if not e:
+        return False
+    if key.startswith(("callsign:", "route:")):
+        return now - e["t"] < 6 * 3600
+    return e["d"] is not None or now - e["t"] < 86400
+
+
+def tidy(name):
+    name = (name or "").strip()
+    return name.title() if name and name == name.upper() else name
+
+
+def is_heli(p, info):
+    t = (p.get("t") or info.get("icao_type") or "").upper()
+    return (p.get("category") == "A7" or t in HELI_TYPES or t.startswith("AW")
+            or "copter" in (p.get("desc") or "").lower())
+
+
+AIRLINE_CALL = re.compile(r"^[A-Z]{3}[0-9]{1,4}[A-Z]{0,2}$")
+
+
+def route_key(call):
+    """Callsign as the route list spells it (EZY0012 is EZY12), or "" if it cannot be in the list."""
+    if not AIRLINE_CALL.match(call):
+        return ""
+    number = call[3:].lstrip("0")
+    return call[:3] + (number if number[:1].isdigit() else "0" + number)
+
+
+def watchlist(path, hexes):
+    """Plane-Alert entries for these aircraft, by hex. Empty if the list was never downloaded."""
+    if not hexes or not os.path.exists(path):
+        return {}
+    try:
+        con = sqlite3.connect("file:{}?mode=ro".format(urllib.parse.quote(path)), uri=True)
+        try:
+            rows = con.execute("SELECT hex, reg, operator, type, grp, tags, category, link FROM aircraft"
+                               " WHERE hex IN ({})".format(",".join("?" * len(hexes))), hexes).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return {}
+    keys = ("reg", "operator", "type", "group", "tags", "category", "link")
+    return {r[0]: dict(zip(keys, r[1:])) for r in rows}
+
+
+def goes_somewhere(stops):
+    """True for a route between two different airports. Training flights are listed as A to A."""
+    places = {(s["latitude"], s["longitude"]) for s in stops if s and "latitude" in s and "longitude" in s}
+    return len(places) > 1
+
+
+def is_charter(call, cache, now):
+    """Company jets, charters and flying schools use airline-style callsigns too, but have no
+    regular route. Says True only when both route sources answered and neither knows one, and
+    no other flight with the same three-letter code has had a route."""
+    rk = route_key(call)
+    if not rk:
+        return False
+    listed, db = cache.get("route:" + rk), cache.get("callsign:" + call)
+    route = (db or {}).get("d") or {}
+    if goes_somewhere((listed or {}).get("d") or []) or goes_somewhere(
+            [route.get("origin"), route.get("destination")]):
+        cache["code:" + rk[:3]] = {"t": now, "d": True}
+        return False
+    return bool(listed and db) and "code:" + rk[:3] not in cache
+
+
+def classify(reg, call, owner, flags, airline, listed=None, charter=False):
+    reg, call, low, listed = reg.upper(), call.upper(), owner.lower(), listed or {}
+    if listed.get("group") == "Pol":
+        return "police"
+    if reg.startswith("G-POL") or call.startswith(("UKP", "NPAS")) or "police" in low:
+        return "police"
+    if call.startswith(("HLE", "HEMS")) or "ambulance" in low:
+        return "ambulance"
+    if listed.get("category") == "Flying Doctors":
+        return "ambulance"
+    if flags & 1:
+        return "military"
+    if charter:
+        return "charter"
+    # Airline callsigns look like BAW123 or EZY31XA. Use that when the route lookup has no airline.
+    return "airline" if airline or AIRLINE_CALL.match(call) else "private"
+
+
+def detour(lat, lon, o, d):
+    """Extra km flown by going from o to d through this position."""
+    return 1.852 * (dist_nm(o["latitude"], o["longitude"], lat, lon)
+                    + dist_nm(lat, lon, d["latitude"], d["longitude"])
+                    - dist_nm(o["latitude"], o["longitude"], d["latitude"], d["longitude"]))
+
+
+def pick_leg(lat, lon, track, stops):
+    """The leg of a route that fits this position, or (None, None).
+    Out-and-back legs fit equally well, so the direction of flight settles those."""
+    legs = [(o, d) for o, d in zip(stops, stops[1:]) if plausible(lat, lon, o, d)]
+
+    def fit(leg):
+        turn = 0
+        if track is not None:
+            turn = abs((bearing(lat, lon, leg[1]["latitude"], leg[1]["longitude"]) - track + 180) % 360 - 180)
+        return round(detour(lat, lon, *leg)), turn
+    return min(legs, key=fit) if legs else (None, None)
+
+
+def plausible(lat, lon, o, d):
+    try:
+        a, b, c, e = o["latitude"], o["longitude"], d["latitude"], d["longitude"]
+        km = lambda *x: dist_nm(*x) * 1.852
+        return km(a, b, lat, lon) + km(lat, lon, c, e) <= 1.25 * km(a, b, c, e) + 150
+    except (KeyError, TypeError):
+        return False
+
+
+def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=()):
+    planes = []
+    for p in map(clean, items):
+        lat, lon, alt = p.get("lat"), p.get("lon"), p.get("alt_baro", p.get("alt_geom"))
+        if lat is None or lon is None or alt == "ground" or not p.get("hex"):
+            continue
+        d = dist_nm(home_lat, home_lon, lat, lon)
+        if d <= nm * 1.05:
+            planes.append((d, p))
+    planes.sort(key=lambda x: x[0])
+    # the nearest 50, plus any that the user tracks
+    planes = planes[:50] + [
+        x for x in planes[50:]
+        if ("aircraft", x[1]["hex"].strip().lower()) in keep
+        or ("flight", (x[1].get("flight") or x[1].get("r") or "").strip().upper()) in keep]
+
+    jobs = []
+    for _, p in planes:
+        h, call = p["hex"].strip().lower(), (p.get("flight") or "").strip().upper()
+        if not h.startswith("~") and not fresh(cache, "aircraft:" + h, now):
+            jobs.append(("aircraft", h))
+        rk = route_key(call)
+        if rk and not fresh(cache, "route:" + rk, now):
+            jobs.append(("route", rk))
+        if call and not fresh(cache, "callsign:" + call, now):
+            jobs.append(("callsign", call))
+    jobs = list(dict.fromkeys(jobs))[:18]
+    if jobs:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            for key, data, keep in pool.map(lookup, jobs):
+                if keep:
+                    cache[key] = {"t": now, "d": data}
+
+    watch = watchlist(watch_path, [p["hex"].strip().lower() for _, p in planes])
+    flights = []
+    for d, p in planes:
+        h, call = p["hex"].strip().lower(), (p.get("flight") or "").strip().upper()
+        info = (cache.get("aircraft:" + h) or {}).get("d") or {}
+        route = (cache.get("callsign:" + call) or {}).get("d") or {}
+        airline = (route.get("airline") or {}).get("name") or ""
+        listed = watch.get(h) or {}
+        reg = p.get("r") or info.get("registration") or listed.get("reg") or ""
+        owner = tidy(p.get("ownOp") or info.get("registered_owner")) or listed.get("operator") or ""
+        kind = classify(reg, call, owner, p.get("dbFlags", 0), airline, listed,
+                        is_charter(call, cache, now))
+        company = CHARTER.get(call[:3], "") if kind == "charter" else ""
+        # adsb.lol's route list first, because adsbdb.com often has an out-of-date route
+        stops = (cache.get("route:" + route_key(call)) or {}).get("d") or []
+        o, t = pick_leg(p["lat"], p["lon"], p.get("track"), stops)
+        if not o:
+            o, t = route.get("origin") or {}, route.get("destination") or {}
+        ok = bool(o and t) and plausible(p["lat"], p["lon"], o, t)
+        alt = p.get("alt_baro", p.get("alt_geom"))
+        rate = p.get("baro_rate", p.get("geom_rate")) or 0
+        squawk = p.get("squawk") or ""
+        flights.append({
+            "hex": h, "flight": call or reg or h.upper(),
+            "iata": (route.get("callsign_iata") or "") if airline else "",
+            "reg": reg, "kind": kind, "who": airline or owner or company or "Owner not shared",
+            "owner": owner, "type": p.get("desc") or info.get("type") or listed.get("type") or p.get("t") or "",
+            "notable": listed.get("category") or "", "tags": listed.get("tags") or "",
+            "link": listed.get("link") or "",
+            "heli": is_heli(p, info),
+            "dest": (t.get("municipality") or t.get("name")) if ok
+                    else "No public route" if kind in ("charter", "private") else "Route not known",
+            "dest_code": (t.get("iata_code") or t.get("icao_code") or "") if ok else "",
+            "origin": (o.get("municipality") or o.get("name") or "") if ok else "",
+            "origin_code": (o.get("iata_code") or o.get("icao_code") or "") if ok else "",
+            "alt_ft": round(alt) if isinstance(alt, (int, float)) else None,
+            "climb": 1 if rate > 300 else -1 if rate < -300 else 0,
+            "mph": round(p["gs"] * 1.15078) if p.get("gs") is not None else None,
+            "track": round(p.get("track", p.get("true_heading", 0)) or 0),
+            "miles": round(d * 1.15078, 1),
+            "bearing": bearing(home_lat, home_lon, p["lat"], p["lon"]),
+            "squawk": squawk,
+            "emergency": squawk in ("7500", "7600", "7700")
+                         or p.get("emergency") not in (None, "", "none"),
+            "photo": info.get("url_photo_thumbnail") or "", "photo_big": info.get("url_photo") or "",
+        })
+    return flights
+
+
+def result(flights, nm, error, updated):
+    counts = {k: sum(f["kind"] == k for f in flights)
+              for k in ("airline", "charter", "private", "military", "police", "ambulance")}
+    return {"updated": updated, "radius_nm": nm, "counts": counts, "error": error,
+            "flights": flights}
+
+
+def prune(cache, now):
+    """Drop old lookups so the cache stays small."""
+    for k in [k for k, v in cache.items()
+              if (k.startswith(("callsign:", "route:")) and now - v["t"] >= 6 * 3600)
+              or (k.startswith("aircraft:") and now - v["t"] >= 90 * 86400)]:
+        del cache[k]
+
+
+class Radar:
+    """Keeps the lookup cache in memory and writes it to disk now and then, not on every refresh."""
+
+    def __init__(self, folder):
+        self.folder = folder
+        self.watch_path = os.path.join(folder, "watchlist.db")
+        self.cache_path = os.path.join(folder, "cache.json")
+        self.cache, self.pause, self.keep = None, {}, set()
+        self.last, self.last_time, self.saved = None, 0, 0
+
+    def refresh(self, lat, lon, nm):
+        now = time.time()
+        if self.cache is None:
+            os.makedirs(self.folder, exist_ok=True)
+            self.cache, self.saved = load(self.cache_path, {}), now
+        if self.pause.get("until", 0) > now:
+            items, error = None, "Feed unreachable, paused for {} s".format(int(self.pause["until"] - now) + 1)
+        else:
+            # only a rounded position (within about 1 km) leaves the house
+            items, error = feed(round(lat, 2), round(lon, 2), nm)
+            self.pause = next_pause(self.pause, items is not None, now)
+        if items is None:
+            if self.last and now - self.last_time <= 150:
+                return dict(self.last, error=error + ", showing last good result")
+            return result([], nm, error, time.strftime("%H:%M:%S"))
+        out = result(build(items, lat, lon, nm, self.cache, now, self.watch_path, self.keep), nm, None,
+                     time.strftime("%H:%M:%S"))
+        self.last, self.last_time = out, now
+        if now - self.saved > 900:
+            self.store()
+        return out
+
+    def store(self):
+        """Write the cache. Losing it only means looking things up again."""
+        if self.cache is None:
+            return
+        now = time.time()
+        prune(self.cache, now)
+        try:
+            save(self.cache_path, self.cache)
+            self.saved = now
+        except OSError:
+            pass
