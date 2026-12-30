@@ -117,8 +117,9 @@ different things:
   range you have selected, not only inside the alert distance. A smaller range means a smaller area is watched.
 - **Small private planes** usually show only the plane button, because their callsign is their registration.
 - **Airlines can change callsigns** from day to day, so a flight number may not return. The plane button is surer.
-- **To stop:** tap **Tracked** at the top and tap the one to remove, or tap the plane and press the same button again.
-- **The orange Tracked labels:** the one at the top shows how many you track. The one in the list marks a tracked plane.
+- **To see only what you track:** tap **Tracked** at the top. **1/3** means one of your three is in range now.
+- **To stop:** tap **Tracked**, then **Manage tracked**, and tap the one to remove. Or tap the plane and press the same
+  button again.
 
 You can track up to 50. The list is remembered over restarts. Alerts go to the phones you picked at setup.
 
@@ -140,7 +141,7 @@ Automations can use the `sky_above.track` and `sky_above.untrack` actions.
 | Feature | How |
 |---|---|
 | Range | 7, 14, 29 and 58 mile buttons. The last one you picked is remembered per browser |
-| Filter | Click a type at the top, such as **Airline** or **Military**, to show only that type on the radar and in the list. Click it again, or **In the sky**, to show everything. Remembered per browser |
+| Filters | Click a type at the top, such as **Private**, to show only that. Click more to add them, so **Private** and **Police** shows both. Click one again to drop it, or **In the sky** to show everything. Remembered per browser |
 | Charter / other | Company jets, charters and flying schools that use airline-style callsigns. They fly somewhere different each time, so free sources have no route for them and the card says "No public route". Private planes flying under their registration get the same wording |
 | Zoom | Mouse wheel or pinch. Double-click to reset |
 | Aircraft details | Tap a plane or a list entry to see its details, track it, or open the **Live map** |

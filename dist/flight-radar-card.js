@@ -341,11 +341,23 @@ class FlightRadarCard extends HTMLElement {
     this._setNumber(this._ids.alert, v);
     if (this._a) this._draw(this._a);
   }
-  // Filter by type: click a chip to show only that type, click it again (or "In the sky") to show all.
+  // Filters add up: Private and Police shows both. Click one again to drop it, "In the sky" drops them all.
+  _loadFilters() {
+    let saved = "";
+    try { saved = localStorage.getItem("sky-above-filter") || ""; } catch (e) {}
+    this._filters = new Set(saved.split(",").filter((k) => KIND[k] || k === "notable" || k === "tracked"));
+  }
   _setFilter(kind) {
-    this._filter = kind === "all" || kind === this._filter ? null : kind;
-    try { localStorage.setItem("sky-above-filter", this._filter || ""); } catch (e) {}
+    if (kind === "all") this._filters.clear();
+    else if (!this._filters.delete(kind)) this._filters.add(kind);
+    if (!this._filters.has("tracked")) this._list = false;
+    try { localStorage.setItem("sky-above-filter", [...this._filters].join(",")); } catch (e) {}
     if (this._a) this._draw(this._a);
+  }
+  _passes(f, kind) {
+    if (kind === "notable") return !!f.notable;
+    if (kind === "tracked") return this._isTracked("aircraft", f.hex) || this._isTracked("flight", f.flight);
+    return f.kind === kind;
   }
   _isTracked(kind, id) {
     return (this._tracked || []).some((t) => t.kind === kind && t.id.toUpperCase() === String(id).toUpperCase());
@@ -419,10 +431,12 @@ class FlightRadarCard extends HTMLElement {
     const flights = a.flights || [];
     let counts = a.counts || {};
     this._flights = flights;
+    this._a = null; // set again below, so a filter change in here does not draw twice
+    if (!this._filters) this._loadFilters();
+    // stopping the last one also ends the filter, or the next plane you track would hide all the others
+    if (this._tracked && !this._tracked.length && this._filters.has("tracked")) this._setFilter("tracked");
     this._a = a;
-    if (this._filter === undefined) {
-      try { this._filter = localStorage.getItem("sky-above-filter") || null; } catch (e) { this._filter = null; }
-    }
+    const picked = [...this._filters].filter((k) => k !== "tracked" || this._tracked);
     const full = (a.radius_nm || 12) * 1.15078;
     this._full = full;
     if (this._rangeReq && full >= this._rangeReq * 1.15078 - 0.01) this._rangeReq = 0;
@@ -431,18 +445,20 @@ class FlightRadarCard extends HTMLElement {
     const inRange = flights.filter((f) => f.miles <= max);
     counts = {};
     for (const f of inRange) counts[f.kind] = (counts[f.kind] || 0) + 1;
-    counts.notable = inRange.filter((f) => f.notable).length;
-    const shown = (f) => !this._filter || (this._filter === "notable" ? !!f.notable : f.kind === this._filter);
-    if (this._filter && !counts[this._filter] && !["airline", "private", "military", "police"].includes(this._filter)) this._filter = null;
+    for (const k of ["notable", "tracked"]) counts[k] = inRange.filter((f) => this._passes(f, k)).length;
+    const shown = (f) => !picked.length || picked.some((k) => this._passes(f, k));
+    // a chosen filter keeps its chip at zero, so it can always be switched off
+    const has = (k) => counts[k] || this._filters.has(k);
     const inView = inRange.filter(shown);
     const chip = (label, n, c, kind) => {
-      const on = (this._filter || "all") === kind;
-      return `<span class="chip${on ? " on" : this._filter ? " dim" : ""}" data-kind="${kind}" style="--c:var(${c})" title="Show only ${label.toLowerCase()}">${label} ${n}</span>`;
+      const on = kind === "all" ? !picked.length : this._filters.has(kind);
+      const hint = kind === "all" ? "Show everything" : on ? `Stop showing ${label.toLowerCase()}` : picked.length ? `Also show ${label.toLowerCase()}` : `Show only ${label.toLowerCase()}`;
+      return `<span class="chip${on ? " on" : picked.length ? " dim" : ""}" data-kind="${kind}" style="--c:var(${c})" title="${hint}">${label} ${n}</span>`;
     };
     $("header").innerHTML = `<h1>${esc(this._config.title)}</h1><span class="live"><i></i>LIVE</span><span class="tag">AIRSPACE SCAN // ACTIVE</span>
       <span class="ctl">${this._range === null ? "" : `<span class="range">RANGE ${[6, 12, 25, 50].map((n) => `<button data-nm="${n}" class="${Math.abs(n * 1.15078 - max) < max * 0.08 ? "on" : ""}">${Math.round(n * 1.15078)} mi</button>`).join("")}${[6, 12, 25, 50].some((n) => Math.abs(n * 1.15078 - max) < max * 0.08) ? "" : `<b class="view">${max < 10 ? max.toFixed(1) : Math.round(max)} mi</b>`}</span>`}
       ${this._alert ? `<span class="alertset" title="Alerts fire for police, military and emergency aircraft inside this distance">ALERT<button data-alert="-1" aria-label="Alert distance down">−</button><b>${this._alert.v} mi</b><button data-alert="1" aria-label="Alert distance up">+</button></span>` : ""}</span>
-      <span class="chips">${chip("In the sky", inRange.length, "--cy", "all")}${chip("Airline", counts.airline || 0, "--cy", "airline")}${counts.charter ? chip("Charter", counts.charter, "--vi", "charter") : ""}${chip("Private", counts.private || 0, "--ye", "private")}${chip("Military", counts.military || 0, "--pk", "military")}${chip("Police", counts.police || 0, "--bl", "police")}${counts.ambulance ? chip("Ambulance", counts.ambulance, "--gn", "ambulance") : ""}${counts.notable ? chip("★ Notable", counts.notable, "--or", "notable") : ""}${this._tracked && this._tracked.length ? `<span class="chip" data-tracklist style="--c:var(--or);cursor:pointer" title="Show what you track">◎ Tracked ${this._tracked.length}</span>` : ""}</span>
+      <span class="chips">${chip("In the sky", inRange.length, "--cy", "all")}${chip("Airline", counts.airline || 0, "--cy", "airline")}${has("charter") ? chip("Charter", counts.charter || 0, "--vi", "charter") : ""}${chip("Private", counts.private || 0, "--ye", "private")}${chip("Military", counts.military || 0, "--pk", "military")}${chip("Police", counts.police || 0, "--bl", "police")}${has("ambulance") ? chip("Ambulance", counts.ambulance || 0, "--gn", "ambulance") : ""}${has("notable") ? chip("★ Notable", counts.notable, "--or", "notable") : ""}${this._tracked && this._tracked.length ? chip("◎ Tracked", `${counts.tracked}/${this._tracked.length}`, "--or", "tracked") : ""}${this._filters.has("tracked") ? `<span class="chip" data-tracklist style="--c:var(--or);cursor:pointer;margin-left:6px" title="See everything you track, and stop tracking">Manage tracked</span>` : ""}</span>
       ${a.error ? `<span class="error">${esc(a.error)}</span>` : ""}`;
     if (this._lastMax !== undefined && Math.abs(this._lastMax - max) > 0.001) this._snap();
     this._lastMax = max;
@@ -485,7 +501,7 @@ class FlightRadarCard extends HTMLElement {
         <div class="data">${alt} · ${typeof f.mph === "number" ? f.mph + " mph" : "speed ?"} · ${esc(f.type)} ${esc(f.reg)}</div></div>
         <div class="side">${String(f.photo).startsWith("https://") ? `<img src="${esc(f.photo)}" alt="" loading="lazy">` : ""}
         <span class="dist">${esc(f.miles)} mi ${compass(f.bearing)}</span></div></div>`;
-    }).join("") || `<div class="empty">NO ${this._filter ? esc(KIND[this._filter] || "Notable").toUpperCase() + " " : ""}AIRCRAFT IN RANGE</div>`;
+    }).join("") || `<div class="empty">${picked.length > 1 ? "NOTHING MATCHES THESE FILTERS IN RANGE" : picked[0] === "tracked" ? "NOTHING YOU TRACK IS IN RANGE" : `NO ${picked[0] ? esc(KIND[picked[0]] || "Notable").toUpperCase() + " " : ""}AIRCRAFT IN RANGE`}</div>`;
     this._mark();
     $("footer").innerHTML = `Updated ${esc(a.updated || "never")} · Radius ${max < 10 ? max.toFixed(1) : Math.round(max)} mi${this._zoom > 1.01 ? ` (zoomed ×${this._zoom.toFixed(1)}, double-click to reset)` : ""} · Data: <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, adsb.lol, adsbdb.com, <a href="https://github.com/sdr-enthusiasts/plane-alert-db" target="_blank" rel="noopener">Plane-Alert</a>${this._mapOn() ? ' · Map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' : ""}${this._ids.radius?.startsWith("input_number.") ? ` · <a href="https://github.com/judevincy/sky-above#moving-from-version-1" target="_blank" rel="noopener" style="color:var(--or)">Sky Above 2 is out: no more copying files</a>` : ""}`;
   }
