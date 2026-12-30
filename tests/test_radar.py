@@ -67,6 +67,24 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(radar.classify("", "RRR1234", "", 1, ""), "military")
         self.assertEqual(radar.classify("", "HLE12", "", 0, ""), "ambulance")
 
+    def test_police_and_ambulance_of_other_countries(self):
+        for call, kind in (("BPO221", "police"), ("FGN12", "police"), ("CHX41", "ambulance"), ("RGA15", "ambulance")):
+            self.assertEqual(radar.classify("", call, "", 0, ""), kind, call)
+        # private planes flying under their registration
+        for reg, call in (("PH-HCA", "PHHCA"), ("PH-PHB", "PHPHB")):
+            self.assertEqual(radar.classify(reg, call, "", 0, ""), "private", call)
+        self.assertFalse(radar.POLICE & radar.AMBULANCE)
+
+    def test_own_callsigns(self):
+        own = {"police": ["xyz", "G-ABCD", "N123"], "ambulance": ["LIFE"]}
+        kind = lambda reg, call: radar.classify(reg, call, "", 0, "", own=own)
+        self.assertEqual(kind("", "XYZ7"), "police")
+        self.assertEqual(kind("G-ABCD", "BAW12"), "police")
+        self.assertEqual(kind("N123", "N123"), "police")
+        self.assertEqual(kind("N1234", "N1234"), "private")
+        self.assertEqual(kind("", "LIFE21"), "ambulance")
+        self.assertEqual(kind("G-TEST", "BAW12"), "airline")
+
 
 def airport(code, lat, lon):
     return {"name": code + " Airport", "location": code.title(), "iata": code, "icao": "",

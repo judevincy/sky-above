@@ -48,13 +48,20 @@
         "data": {
           "notify": "Phones to alert",
           "categories": "Notable aircraft to alert for",
+          "police": "Extra police callsigns",
+          "ambulance": "Extra air ambulance callsigns",
           "url": "Page an alert opens"
         },
         "data_description": {
           "categories": "Category names come from the Plane-Alert list. Flying Doctors are air ambulances.",
+          "police": "Only for aircraft Sky Above misses. Type the start of a callsign, such as UKP, or a full registration, such as G-ABCD. Separate them with commas.",
+          "ambulance": "The same for air ambulances.",
           "url": "The address of the dashboard with your radar."
         }
       }
+    },
+    "error": {
+      "bad_callsign": "Use letters, numbers and dashes only, 2 to 10 characters each, separated by commas."
     }
   },
   "selector": {

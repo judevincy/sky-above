@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -17,8 +18,10 @@ from .const import (
     ALERT_POLICE_MILITARY,
     CONF_ALERT_MILES,
     CONF_ALERTS,
+    CONF_AMBULANCE,
     CONF_CATEGORIES,
     CONF_NOTIFY,
+    CONF_POLICE,
     CONF_RADIUS,
     CONF_SWITCH_OLD,
     CONF_URL,
@@ -29,6 +32,7 @@ from .const import (
     DOMAIN,
 )
 
+OWN = re.compile(r"[A-Z0-9-]{2,10}", re.I)  # a callsign, the start of one, or a registration
 SKIP = {"notify", "persistent_notification", "send_message"}
 
 
@@ -114,9 +118,15 @@ class SkyAboveOptionsFlow(OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The one options screen."""
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
-        o = self.config_entry.options
+            for key in (CONF_POLICE, CONF_AMBULANCE):
+                items = user_input.get(key, "").replace(",", " ").split()
+                if not all(OWN.fullmatch(i) for i in items):
+                    errors[key] = "bad_callsign"
+            if not errors:
+                return self.async_create_entry(data=user_input)
+        o = user_input or self.config_entry.options
         categories = o.get(CONF_CATEGORIES, DEFAULT_CATEGORIES)
         try:
             known = await self.hass.async_add_executor_job(
@@ -128,5 +138,7 @@ class SkyAboveOptionsFlow(OptionsFlow):
             vol.Optional(CONF_CATEGORIES, default=categories): sel.SelectSelector(sel.SelectSelectorConfig(
                 options=sorted(set(known) | set(categories) | set(DEFAULT_CATEGORIES)), multiple=True,
                 mode=sel.SelectSelectorMode.DROPDOWN)),
+            **{vol.Optional(k, description={"suggested_value": o.get(k, "")}): sel.TextSelector()
+               for k in (CONF_POLICE, CONF_AMBULANCE)},
             vol.Required(CONF_URL, default=o.get(CONF_URL, DEFAULT_URL)): sel.TextSelector(),
-        }))
+        }), errors=errors)

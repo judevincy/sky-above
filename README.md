@@ -131,6 +131,9 @@ Automations can use the `sky_above.track` and `sky_above.untrack` actions.
 - **How often:** at most one alert of each kind every 10 minutes. Nothing is sent for aircraft already there at startup.
 - **Turn kinds on or off** with the switches on the Sky Above device page.
 - **Phones and notable categories:** **Settings > Devices & services > Sky Above > Configure**.
+- **Police or air ambulance not recognised?** Add it under **Configure**, in **Extra police callsigns** or **Extra air
+  ambulance callsigns**. Type the start of its callsign, such as `UKP`, or its full registration, such as `G-ABCD`, with
+  commas between them.
 - **Radio failure (7600)** is common, so it only has a sensor: `binary_sensor.radio_failure_aircraft_overhead`.
 - **Android phones that miss alerts:** give the Home Assistant app unrestricted battery use.
 - **Don't rely on them for safety or security.** Aircraft data is not authenticated, so anyone can send a false callsign.
@@ -180,8 +183,9 @@ fit: false                        # optional, stops the radar sizing itself to t
 - **Privacy:** only your position rounded to about 1 km, and the codes and callsigns of nearby aircraft, leave your home. The
   map layer and fonts load from OpenStreetMap and Google Fonts.
 - **Sharing screenshots:** the radar is centred on your home. Use the 58 mile range, or turn the map off.
-- **Outside the UK:** police aircraft on the Plane-Alert list are recognised everywhere. The other police and ambulance rules
-  use UK callsigns for now.
+- **Outside the UK:** police aircraft on the Plane-Alert list are recognised everywhere. Police and air ambulance
+  callsigns are built in for the UK, Germany, France, Spain, Switzerland, Scandinavia and some others. Add your own for the
+  rest, see [Alerts](#alerts).
 - Data: [adsb.fi](https://adsb.fi) (personal, non-commercial use), adsb.lol, adsbdb.com. Check their terms. Routes come from [Virtual Radar Server's standing data](https://github.com/vradarserver/standing-data) (CC0), served by adsb.lol, with adsbdb.com as the fallback. Notable aircraft come from [Plane-Alert](https://github.com/sdr-enthusiasts/plane-alert-db) by SDR-Enthusiasts and contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Your Home Assistant downloads it directly, and it is not included in this repository.
 
 ## Support

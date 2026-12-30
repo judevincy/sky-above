@@ -18,6 +18,19 @@ HELI_TYPES = {"EC20","EC30","EC35","EC45","EC55","EC75","H135","H145","H160","H1
 # gives JFU to Jet4you of Morocco, for example. Only used when no owner is known.
 CHARTER = {"JFU": "Jetfly Aviation UK", "JFA": "Jetfly Aviation", "NJU": "NetJets UK"}
 
+# Police and air ambulance operators by callsign, each one found in the FAA's list of operator codes (JO 7340.2).
+# Only used when a number follows: a Dutch private plane, PH-HCA, flies as PHHCA and is not the police of Hessen (PHH).
+POLICE = {
+    "BPO", "EDL", "HBT", "LIB", "NRW", "PBB", "PBW", "PHH", "PHS", "PIK", "PMV", "PPH", "SRP",  # Germany
+    "FGN", "POF", "LUX", "DGC", "DGP",  # France, Luxembourg, Spain
+    "ROP", "UAP", "FPL", "GRY",  # Oman, UAE, Australia, New York State
+}
+AMBULANCE = {
+    "CHX", "AMB", "RGA", "SAZ", "TYW",  # Germany, Switzerland, Austria
+    "DOC", "BNO", "DOK", "SWE", "DFL",  # Norway, Denmark, Sweden
+    "HTT", "SLG", "NVT", "ABZ", "MCY", "LYA",  # Canada, USA, Bahamas, South Africa, Libya
+}
+
 MAX_BYTES = 5_000_000
 NUMBERS = ("lat", "lon", "gs", "track", "true_heading", "baro_rate", "geom_rate",
            "alt_geom", "dbFlags")
@@ -205,13 +218,33 @@ def is_charter(call, cache, now):
     return bool(listed and db) and "code:" + rk[:3] not in cache
 
 
-def classify(reg, call, owner, flags, airline, listed=None, charter=False):
-    reg, call, low, listed = reg.upper(), call.upper(), owner.lower(), listed or {}
+def plain(text):
+    return re.sub(r"[^A-Z0-9]", "", str(text).upper())
+
+
+def mine(entries, reg, call):
+    """True if one of the user's own entries is this aircraft: a registration, or the start of its callsign."""
+    for entry in entries or ():
+        e = plain(entry)
+        if e and e in (plain(reg), plain(call)):
+            return True
+        # G-ABCD and N123 are registrations, so they must match in full
+        if len(e) >= 2 and "-" not in entry and not re.match(r"N\d", e) and plain(call).startswith(e):
+            return True
+    return False
+
+
+def classify(reg, call, owner, flags, airline, listed=None, charter=False, own=None):
+    reg, call, low, listed, own = reg.upper(), call.upper(), owner.lower(), listed or {}, own or {}
+    for kind in ("police", "ambulance"):  # what the user typed comes first
+        if mine(own.get(kind), reg, call):
+            return kind
+    code = call[:3] if call[3:4].isdigit() else ""
     if listed.get("group") == "Pol":
         return "police"
-    if reg.startswith("G-POL") or call.startswith(("UKP", "NPAS")) or "police" in low:
+    if reg.startswith("G-POL") or call.startswith(("UKP", "NPAS")) or code in POLICE or "police" in low:
         return "police"
-    if call.startswith(("HLE", "HEMS")) or "ambulance" in low:
+    if call.startswith(("HLE", "HEMS")) or code in AMBULANCE or "ambulance" in low:
         return "ambulance"
     if listed.get("category") == "Flying Doctors":
         return "ambulance"
@@ -252,7 +285,7 @@ def plausible(lat, lon, o, d):
         return False
 
 
-def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=()):
+def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own=None):
     planes = []
     for p in map(clean, items):
         lat, lon, alt = p.get("lat"), p.get("lon"), p.get("alt_baro", p.get("alt_geom"))
@@ -296,7 +329,7 @@ def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=()):
         reg = p.get("r") or info.get("registration") or listed.get("reg") or ""
         owner = tidy(p.get("ownOp") or info.get("registered_owner")) or listed.get("operator") or ""
         kind = classify(reg, call, owner, p.get("dbFlags", 0), airline, listed,
-                        is_charter(call, cache, now))
+                        is_charter(call, cache, now), own)
         company = CHARTER.get(call[:3], "") if kind == "charter" else ""
         # adsb.lol's route list first, because adsbdb.com often has an out-of-date route
         stops = (cache.get("route:" + route_key(call)) or {}).get("d") or []
@@ -356,7 +389,7 @@ class Radar:
         self.folder = folder
         self.watch_path = os.path.join(folder, "watchlist.db")
         self.cache_path = os.path.join(folder, "cache.json")
-        self.cache, self.pause, self.keep = None, {}, set()
+        self.cache, self.pause, self.keep, self.own = None, {}, set(), {}
         self.last, self.last_time, self.saved = None, 0, 0
 
     def refresh(self, lat, lon, nm):
@@ -374,7 +407,7 @@ class Radar:
             if self.last and now - self.last_time <= 150:
                 return dict(self.last, error=error + ", showing last good result")
             return result([], nm, error, time.strftime("%H:%M:%S"))
-        out = result(build(items, lat, lon, nm, self.cache, now, self.watch_path, self.keep), nm, None,
+        out = result(build(items, lat, lon, nm, self.cache, now, self.watch_path, self.keep, self.own), nm, None,
                      time.strftime("%H:%M:%S"))
         self.last, self.last_time = out, now
         if now - self.saved > 900:

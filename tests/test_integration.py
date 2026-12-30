@@ -124,6 +124,21 @@ async def test_unload_and_options(hass, sky):
     assert entry.options["notify"] == ["notify.other"] and entry.state is config_entries.ConfigEntryState.LOADED
     assert await hass.config_entries.async_unload(entry.entry_id)
 
+async def test_own_callsigns_in_the_options(hass, sky):
+    entry = await add(hass)
+    assert entry.runtime_data.radar.own == {"police": [], "ambulance": []}     # nothing changes for people upgrading
+    base = {"notify": [], "categories": ["Historic"], "url": "/x"}
+    r = await hass.config_entries.options.async_init(entry.entry_id)
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {**base, "police": "UK<P"})
+    assert r["errors"] == {"police": "bad_callsign"}
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {**base, "police": "ABC, G-ABCD", "ambulance": "LIFE"})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.runtime_data.radar.own == {"police": ["ABC", "G-ABCD"], "ambulance": ["LIFE"]}
+    r = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(r["flow_id"], base)       # both boxes emptied again
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.runtime_data.radar.own == {"police": [], "ambulance": []}
+
 async def test_card_is_served(hass, hass_client, sky):
     assert await async_setup_component(hass, "http", {}) and await async_setup_component(hass, "frontend", {})
     await add(hass)

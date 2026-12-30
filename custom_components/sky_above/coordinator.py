@@ -18,6 +18,8 @@ from .const import (
     ALERTS,
     CONF_ALERT_MILES,
     CONF_ALERTS,
+    CONF_AMBULANCE,
+    CONF_POLICE,
     CONF_RADIUS,
     DEFAULT_ALERT_MILES,
     DEFAULT_RADIUS,
@@ -40,6 +42,8 @@ class SkyAboveCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         super().__init__(hass, _LOGGER, config_entry=entry, name="Sky Above",
                          update_interval=timedelta(seconds=20))
         self.radar = Radar(hass.config.path(STORAGE_DIR, DOMAIN))
+        # the user's own callsigns and registrations, on top of the built-in ones
+        self.radar.own = {k: entry.options.get(k, "").replace(",", " ").split() for k in (CONF_POLICE, CONF_AMBULANCE)}
         self.tracker = Tracker(hass, self)
         self.radius = float(entry.data.get(CONF_RADIUS, DEFAULT_RADIUS))
         self.alert_miles = float(entry.data.get(CONF_ALERT_MILES, DEFAULT_ALERT_MILES))
