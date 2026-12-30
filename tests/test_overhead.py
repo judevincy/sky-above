@@ -10,6 +10,7 @@ network lookups.
 
 import os
 import sys
+import tempfile
 import time
 import unittest
 
@@ -18,6 +19,7 @@ sys.path.insert(
 )
 
 import overhead  # noqa: E402
+import update_watchlist  # noqa: E402
 
 # Near KROC (Rochester, NY); the home position matches each record, so every
 # aircraft sits within range.
@@ -141,6 +143,70 @@ class RouteTests(unittest.TestCase):
         for bad in ({"_airports": [dict(AMS, lat=None), MAN]}, {}):
             with self.assertRaises((ValueError, KeyError)):
                 overhead.route_airports(bad)
+
+
+def list_csv(count, extra=(), columns=None):
+    """A Plane-Alert style CSV with `count` made-up aircraft plus the `extra` lines."""
+    head = columns or "$ICAO,$Registration,$Operator,$Type,$ICAO Type,#CMPG,$Tag 1,$#Tag 2,$#Tag 3,Category,$#Link"
+    rows = ["{:06X},T{},Test,Test,T,Civ,a,b,c,Distinctive,".format(0xF00000 + i, i) for i in range(count)]
+    return "\n".join([head, *extra, *rows]).encode("utf-8-sig")
+
+
+POLICE = "4010AC,G-EMID,National Police Air Service,Eurocopter EC135,EC35,Pol,Eye,Squad,Beat,UK National Police Air Service,https://example.org/npas"
+MEDIC = "4070AA,G-NHEM,Northern Ireland Air Ambulance,AW109,A109,Civ,x,y,z,Flying Doctors,"
+WARBIRD = "4060BB,G-AAAA,Heritage Flight,Spitfire,SPIT,Civ,Warbird,,,Historic,https://example.org/spit"
+
+
+class WatchlistTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.old, overhead.WATCH = overhead.WATCH, os.path.join(self.dir.name, "watchlist.db")
+
+    def tearDown(self):
+        overhead.WATCH = self.old
+        self.dir.cleanup()
+
+    def store(self):
+        rows = update_watchlist.parse(list_csv(1000, (POLICE, MEDIC, WARBIRD)))
+        update_watchlist.write(overhead.WATCH, rows, '"v1"')
+
+    def fly(self, hexcode):
+        original, overhead.lookup = overhead.lookup, lambda job: ("{}:{}".format(*job), None, True)
+        try:
+            return overhead.build([record(hex=hexcode)], HOME_LAT, HOME_LON, RADIUS_NM, {}, time.time())[0]
+        finally:
+            overhead.lookup = original
+
+    def test_radar_works_before_the_first_download(self):
+        f = self.fly("4060bb")
+        self.assertEqual((f["kind"], f["notable"]), ("private", ""))
+
+    def test_damaged_list_is_ignored(self):
+        with open(overhead.WATCH, "w") as out:
+            out.write("not a database")
+        self.assertEqual(self.fly("4060bb")["notable"], "")
+
+    def test_listed_aircraft_gets_its_details(self):
+        self.store()
+        f = self.fly("4060bb")
+        self.assertEqual((f["notable"], f["tags"], f["type"], f["owner"], f["reg"], f["link"]),
+                         ("Historic", "Warbird", "Spitfire", "Heritage Flight", "G-AAAA", "https://example.org/spit"))
+        self.assertEqual(self.fly("~123456")["notable"], "")
+
+    def test_police_and_air_ambulance_come_from_the_list(self):
+        self.store()
+        self.assertEqual(self.fly("4010ac")["kind"], "police")
+        self.assertEqual(self.fly("4070aa")["kind"], "ambulance")
+
+    def test_bad_downloads_are_refused(self):
+        for bad in (list_csv(5), list_csv(1000, columns="a,b,c"), b"<html>error</html>"):
+            with self.assertRaises(ValueError):
+                update_watchlist.parse(bad)
+
+    def test_change_marker_is_kept(self):
+        self.assertEqual(update_watchlist.saved_etag(overhead.WATCH), "")
+        self.store()
+        self.assertEqual(update_watchlist.saved_etag(overhead.WATCH), '"v1"')
 
 
 class PauseTests(unittest.TestCase):

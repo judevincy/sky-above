@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Sky Above: aircraft near home as one JSON object. Usage: overhead.py LAT LON RADIUS_NM"""
-import json, math, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import json, math, os, re, sqlite3, sys, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 UA = "home-flight-tracker/1.0"
@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "cache.json")
 LAST = os.path.join(HERE, "last.json")
 PAUSE = os.path.join(HERE, "backoff.json")
+WATCH = os.path.join(HERE, "watchlist.db")  # written by update_watchlist.py
 FI = "https://opendata.adsb.fi/api/v2/lat/{}/lon/{}/dist/{}"
 LOL = "https://api.adsb.lol/v2/lat/{}/lon/{}/dist/{}"
 DB = "https://api.adsbdb.com/v0/{}/{}"
@@ -167,11 +168,32 @@ def route_key(call):
     return call[:3] + (number if number[:1].isdigit() else "0" + number)
 
 
-def classify(reg, call, owner, flags, airline):
-    reg, call, low = reg.upper(), call.upper(), owner.lower()
+def watchlist(hexes):
+    """Plane-Alert entries for these aircraft, by hex. Empty if the list was never downloaded."""
+    if not hexes or not os.path.exists(WATCH):
+        return {}
+    try:
+        con = sqlite3.connect("file:{}?mode=ro".format(urllib.parse.quote(WATCH)), uri=True)
+        try:
+            rows = con.execute("SELECT hex, reg, operator, type, grp, tags, category, link FROM aircraft"
+                               " WHERE hex IN ({})".format(",".join("?" * len(hexes))), hexes).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return {}
+    keys = ("reg", "operator", "type", "group", "tags", "category", "link")
+    return {r[0]: dict(zip(keys, r[1:])) for r in rows}
+
+
+def classify(reg, call, owner, flags, airline, listed=None):
+    reg, call, low, listed = reg.upper(), call.upper(), owner.lower(), listed or {}
+    if listed.get("group") == "Pol":
+        return "police"
     if reg.startswith("G-POL") or call.startswith(("UKP", "NPAS")) or "police" in low:
         return "police"
     if call.startswith(("HLE", "HEMS")) or "ambulance" in low:
+        return "ambulance"
+    if listed.get("category") == "Flying Doctors":
         return "ambulance"
     if flags & 1:
         return "military"
@@ -237,15 +259,17 @@ def build(items, home_lat, home_lon, nm, cache, now):
                 if keep:
                     cache[key] = {"t": now, "d": data}
 
+    watch = watchlist([p["hex"].strip().lower() for _, p in planes])
     flights = []
     for d, p in planes:
         h, call = p["hex"].strip().lower(), (p.get("flight") or "").strip().upper()
         info = (cache.get("aircraft:" + h) or {}).get("d") or {}
         route = (cache.get("callsign:" + call) or {}).get("d") or {}
         airline = (route.get("airline") or {}).get("name") or ""
-        reg = p.get("r") or info.get("registration") or ""
-        owner = tidy(p.get("ownOp") or info.get("registered_owner"))
-        kind = classify(reg, call, owner, p.get("dbFlags", 0), airline)
+        listed = watch.get(h) or {}
+        reg = p.get("r") or info.get("registration") or listed.get("reg") or ""
+        owner = tidy(p.get("ownOp") or info.get("registered_owner")) or listed.get("operator") or ""
+        kind = classify(reg, call, owner, p.get("dbFlags", 0), airline, listed)
         # adsb.lol's route list first, because adsbdb.com often has an out-of-date route
         stops = (cache.get("route:" + route_key(call)) or {}).get("d") or []
         o, t = pick_leg(p["lat"], p["lon"], p.get("track"), stops)
@@ -259,7 +283,9 @@ def build(items, home_lat, home_lon, nm, cache, now):
             "hex": h, "flight": call or reg or h.upper(),
             "iata": (route.get("callsign_iata") or "") if airline else "",
             "reg": reg, "kind": kind, "who": airline or owner or "Owner not shared",
-            "owner": owner, "type": p.get("desc") or info.get("type") or p.get("t") or "",
+            "owner": owner, "type": p.get("desc") or info.get("type") or listed.get("type") or p.get("t") or "",
+            "notable": listed.get("category") or "", "tags": listed.get("tags") or "",
+            "link": listed.get("link") or "",
             "heli": is_heli(p, info),
             "dest": (t.get("municipality") or t.get("name")) if ok else "Route not known",
             "dest_code": (t.get("iata_code") or t.get("icao_code") or "") if ok else "",

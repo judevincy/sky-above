@@ -12,12 +12,22 @@ input_number:
     name: Sky Above alert distance
     # Alerts fire when an aircraft is closer than this. The radar range must be
     # at least this big, because the sensor only sees aircraft inside the range.
+    # No `initial` here on purpose: with it, every restart would undo your setting.
     min: 1
     max: 50
     step: 1
-    initial: 14
     unit_of_measurement: mi
     icon: mdi:bell-ring
+
+input_boolean:
+  # Turn this on to get phone alerts for notable aircraft. Remembered over restarts.
+  sky_above_notable_alerts:
+    name: Sky Above notable aircraft alerts
+    icon: mdi:star
+
+shell_command:
+  # Fetches the Plane-Alert list, only if it changed. Called once a night below.
+  sky_above_update_watchlist: python3 /config/flight_tracker/update_watchlist.py
 
 command_line:
   - sensor:
@@ -66,8 +76,41 @@ template:
         state: >-
           {{ (state_attr('sensor.flights_overhead','flights') or [])
              | selectattr('squawk','eq','7600') | selectattr('miles','le',(states('input_number.sky_above_alert_miles') | float(14))) | list | count > 0 }}
+  # The nearest aircraft on the Plane-Alert list, in the categories you pick here.
+  # The state is its hex code, or "none". Police and military are left out because
+  # they have their own alert. All category names are in the README.
+  - sensor:
+      - name: Notable Aircraft Overhead
+        unique_id: sky_above_notable_overhead
+        icon: mdi:star
+        state: >-
+          {% set categories = [
+            'Historic',
+            'Flying Doctors',
+            'Aerobatic Teams',
+            'Coastguard',
+            'Royal Aircraft',
+          ] %}
+          {{ (state_attr('sensor.flights_overhead','flights') or [])
+             | selectattr('notable','defined') | selectattr('notable','in',categories)
+             | rejectattr('kind','in',['police','military'])
+             | selectattr('miles','le',(states('input_number.sky_above_alert_miles') | float(14)))
+             | map(attribute='hex') | first | default('none') }}
 
 automation:
+  # Runs once a night at a quiet time. The random wait stops every Sky Above user
+  # asking GitHub at the same moment.
+  - id: sky_above_nightly_watchlist
+    alias: Sky Above - nightly watchlist update
+    mode: single
+    triggers:
+      - trigger: time
+        at: "00:15:00"
+    actions:
+      - delay:
+          seconds: "{{ range(0, 900) | random }}"
+      - action: shell_command.sky_above_update_watchlist
+
   - id: sky_above_police_military_alert
     alias: Sky Above - police or military aircraft alert
     mode: single
@@ -133,6 +176,48 @@ automation:
           message: >-
             {{ f.flight }}, {{ f.who }}. {{ f.type or 'Type unknown' }}.
             Squawk {{ f.squawk or 'none' }} ({{ meaning }}).
+            {{ f.miles }} miles away,
+            {{ '{:,}'.format(f.alt_ft) ~ ' ft' if f.alt_ft is number else 'height unknown' }},
+            {{ f.mph ~ ' mph' if f.mph is number else 'speed unknown' }}.
+          data:
+            url: /sky-above/radar
+            clickAction: /sky-above/radar
+            image: "{{ f.photo }}"
+            ttl: 0
+            priority: high
+      - delay:
+          minutes: 10
+
+  # Off until you turn on input_boolean.sky_above_notable_alerts.
+  - id: sky_above_notable_alert
+    alias: Sky Above - notable aircraft alert
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: sensor.notable_aircraft_overhead
+        not_from:
+          - unknown
+          - unavailable
+        not_to:
+          - "none"
+          - unknown
+          - unavailable
+    conditions:
+      - condition: state
+        entity_id: input_boolean.sky_above_notable_alerts
+        state: "on"
+    actions:
+      - variables:
+          f: >-
+            {{ (state_attr('sensor.flights_overhead','flights') or [])
+               | selectattr('hex','eq',trigger.to_state.state) | list | first | default(none) }}
+      - condition: template
+        value_template: "{{ f is mapping }}"
+      - action: notify.mobile_app_YOUR_PHONE
+        data:
+          title: "{{ 'Air ambulance' if f.notable == 'Flying Doctors' else f.notable }} overhead"
+          message: >-
+            {{ f.flight }}, {{ f.who }}. {{ f.type or 'Type unknown' }}.
             {{ f.miles }} miles away,
             {{ '{:,}'.format(f.alt_ft) ~ ' ft' if f.alt_ft is number else 'height unknown' }},
             {{ f.mph ~ ' mph' if f.mph is number else 'speed unknown' }}.
