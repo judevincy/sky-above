@@ -20,7 +20,7 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 </div>
 
 ## Features
-- Radar and flight list: airline, private, military, police, air ambulance
+- Radar and flight list: airline, charter, private, military, police, air ambulance
 - Range buttons (7, 14, 29, 58 miles), plus mouse-wheel and pinch zoom (double-click to reset)
 - Tap a plane for details and a live map link
 - Compass mode (needs an `https://` address and a phone with a compass; everything else works over a plain local `http://` address)
@@ -156,6 +156,7 @@ notify:
 |---|---|
 | Range | 7, 14, 29 and 58 mile buttons. The last one you picked is remembered per browser |
 | Filter | Click **Airline**, **Private**, **Military** or **Police** at the top to show only that type on the radar and in the list. Click it again, or **In the sky**, to show everything. Remembered per browser |
+| Charter / other | Company jets, charters and flying schools that use airline-style callsigns. They fly somewhere different each time, so free sources have no route for them and the card says "No public route". Private planes flying under their registration get the same wording |
 | Zoom | Mouse wheel or pinch. Double-click to reset |
 | Aircraft details | Tap a plane or a list entry, then **Live map** for its track |
 | Alert distance | **ALERT − / +** in the card header sets `input_number.sky_above_alert_miles`. A dashed pink ring on the radar shows the distance. Needs the package from this repo, because the card only shows the control when that helper exists |
@@ -177,7 +178,7 @@ map: false                        # optional, removes the map and its button
 | `Custom element doesn't exist: flight-radar-card` | The resource URL and type in step 4, then refresh the browser |
 | `Entity sensor.flights_overhead not found` | Packages are switched on (step 2) and you restarted |
 | `No live data` | Home Assistant can reach `opendata.adsb.fi` and `api.adsb.lol` |
-| `Route not known` on most airline flights | Home Assistant can reach `vrs-standing-data.adsb.lol` and `api.adsbdb.com`. Training, helicopter and private flights usually have no route |
+| `Route not known` on most airline flights | Home Assistant can reach `vrs-standing-data.adsb.lol` and `api.adsbdb.com`. Charter, training, helicopter and private flights usually have no route |
 | No range buttons | `input_number.sky_above_radius` exists. It comes from the package |
 | No aircraft | Select a larger range, and check your home location |
 | No alerts | The phone test in step 5b works, the automation is on, and the radar range is at least the alert distance, which is 1 mile on a new install |

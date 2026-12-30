@@ -121,6 +121,34 @@ class RouteTests(unittest.TestCase):
                                       "municipality": "Manchester"}}})
         self.assertEqual((f["origin_code"], f["dest_code"]), ("AMS", "MAN"))
 
+    def test_airline_style_callsign_without_any_route_is_charter(self):
+        f = self.build({}, call="NJU320D")
+        self.assertEqual((f["kind"], f["dest"]), ("charter", "No public route"))
+
+    def test_private_plane_has_no_public_route(self):
+        f = self.build({}, call="N542JB")
+        self.assertEqual((f["kind"], f["dest"]), ("private", "No public route"))
+
+    def test_training_flight_back_to_the_same_airport_is_charter(self):
+        f = self.build({"callsign": {"origin": AMS_DB, "destination": AMS_DB,
+                                     "airline": {"name": "Flying School"}}}, call="LDG48")
+        self.assertEqual(f["kind"], "charter")
+
+    def test_known_airline_stays_airline_when_one_flight_has_no_route(self):
+        now, cache = time.time(), {}
+        cache["route:EXS1"] = {"t": now, "d": overhead.route_airports({"_airports": [AMS, MAN]})}
+        self.assertFalse(overhead.is_charter("EXS1", cache, now))
+        cache.update({"route:EXS2": {"t": now, "d": None}, "callsign:EXS2": {"t": now, "d": None}})
+        self.assertFalse(overhead.is_charter("EXS2", cache, now))
+
+    def test_not_called_charter_while_a_source_is_unreachable(self):
+        now = time.time()
+        self.assertFalse(overhead.is_charter("NJU320D", {"route:NJU320D": {"t": now, "d": None}}, now))
+
+    def test_route_that_does_not_fit_keeps_the_airline(self):
+        f = self.build({"callsign": {"origin": AMS_DB, "destination": CAG}})
+        self.assertEqual((f["kind"], f["dest"]), ("airline", "Route not known"))
+
     def test_route_that_does_not_fit_the_position_is_hidden(self):
         f = self.build({"callsign": {"origin": AMS_DB, "destination": CAG}})
         self.assertEqual((f["dest"], f["dest_code"]), ("Route not known", ""))

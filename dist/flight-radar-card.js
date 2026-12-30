@@ -1,4 +1,4 @@
-const KIND = { airline: "Airline", private: "Private", military: "Military", police: "Police", ambulance: "Air ambulance" };
+const KIND = { airline: "Airline", charter: "Charter / other", private: "Private", military: "Military", police: "Police", ambulance: "Air ambulance" };
 const PLANE = "M12 2c.8 0 1.4 1 1.4 2.2V9l8.1 5v2l-8.1-2.6V18l2.3 1.8V21L12 20l-3.7 1v-1.2L10.6 18v-4.6L2.5 16v-2l8.1-5V4.2C10.6 3 11.2 2 12 2z";
 const HELI = "M3 3.6 4.4 2.2 12 9.8l7.6-7.6L21 3.6 13.6 11v3l-.6 4h3v1.5H8V18h3l-.6-4v-3z";
 // Plane-Alert category names that need explaining
@@ -9,7 +9,7 @@ const icon = (heli) => `<svg viewBox="0 0 24 24"><path d="${heli ? HELI : PLANE}
 const CUT = "polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)";
 
 const CSS = `
-:host{display:block;container-type:inline-size;--cy:#00f0ff;--ye:#fcee0a;--pk:#ff2a6d;--bl:#4d6bff;--gn:#39ff14;--or:#ffb000}
+:host{display:block;container-type:inline-size;--cy:#00f0ff;--ye:#fcee0a;--pk:#ff2a6d;--bl:#4d6bff;--gn:#39ff14;--or:#ffb000;--vi:#c08bff}
 .wrap{position:relative;overflow:hidden;box-sizing:border-box;padding:16px;min-height:100%;color:#e8f9ff;font-family:Rajdhani,sans-serif;background:linear-gradient(160deg,#0a0118,#2a0838)}
 .wrap:before{content:"";position:absolute;left:-50%;right:-50%;bottom:0;height:35%;opacity:.22;pointer-events:none;background:linear-gradient(var(--pk) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,var(--cy) 1px,transparent 1px) 0 0/40px 40px;transform:perspective(300px) rotateX(60deg);transform-origin:bottom;animation:grid 3s linear infinite}
 .wrap:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.18) 2px 3px)}
@@ -340,20 +340,21 @@ class FlightRadarCard extends HTMLElement {
     const f = (this._flights || []).find((x) => x.hex === this._sel);
     if (!this._sel) { pop.hidden = true; return; }
     pop.hidden = false;
-    pop.style.setProperty("--c", `var(--${({ airline: "cy", private: "ye", military: "pk", police: "bl", ambulance: "gn" })[f?.kind] || "cy"})`);
+    pop.style.setProperty("--c", `var(--${({ airline: "cy", charter: "vi", private: "ye", military: "pk", police: "bl", ambulance: "gn" })[f?.kind] || "cy"})`);
     const close = `<button class="close" aria-label="Close">✕</button>`;
     if (!f) { pop.innerHTML = `${close}<div class="who">This aircraft has left the radar range.</div>`; return; }
     const photo = [f.photo_big, f.photo].find((u) => String(u).startsWith("https://"));
     const num = (v, unit) => (typeof v === "number" ? `${v.toLocaleString("en-GB")} ${unit}` : "Not shared");
     const link = /^https?:\/\//.test(f.link || "") ? f.link : "";
+    const none = ["charter", "private"].includes(f.kind) ? "No public route" : "Not known";
     const rows = [
       ["Type", (f.heli ? "Helicopter · " : "") + KIND[f.kind]],
       ["Aircraft", f.type || "Not shared"],
       ["Registration", f.reg || "Not shared"],
       ["Owner", f.owner || "Not shared"],
       ...(f.notable ? [["Notable", [CATEGORY[f.notable] || f.notable, f.tags].filter(Boolean).join(" · ")]] : []),
-      ["From", [f.origin_code, f.origin].filter(Boolean).join(" ") || "Not known"],
-      ["To", f.dest_code ? `${f.dest_code} ${f.dest}` : "Not known"],
+      ["From", [f.origin_code, f.origin].filter(Boolean).join(" ") || none],
+      ["To", f.dest_code ? `${f.dest_code} ${f.dest}` : none],
       ["Height", num(f.alt_ft, "ft") + (f.climb > 0 ? " ▲ climbing" : f.climb < 0 ? " ▼ descending" : "")],
       ["Speed", num(f.mph, "mph")],
       ["Heading", `${compass(f.track)} (${f.track}°)`],
@@ -390,7 +391,7 @@ class FlightRadarCard extends HTMLElement {
       return `<span class="chip${on ? " on" : this._filter ? " dim" : ""}" data-kind="${kind}" style="--c:var(${c})" title="Show only ${label.toLowerCase()}">${label} ${n}</span>`;
     };
     $("header").innerHTML = `<h1>${esc(this._config.title)}</h1><span class="live"><i></i>LIVE</span><span class="tag">AIRSPACE SCAN // ACTIVE</span>
-      <span class="chips">${chip("In the sky", inRange.length, "--cy", "all")}${chip("Airline", counts.airline || 0, "--cy", "airline")}${chip("Private", counts.private || 0, "--ye", "private")}${chip("Military", counts.military || 0, "--pk", "military")}${chip("Police", counts.police || 0, "--bl", "police")}${counts.ambulance ? chip("Ambulance", counts.ambulance, "--gn", "ambulance") : ""}${counts.notable ? chip("★ Notable", counts.notable, "--or", "notable") : ""}</span>
+      <span class="chips">${chip("In the sky", inRange.length, "--cy", "all")}${chip("Airline", counts.airline || 0, "--cy", "airline")}${counts.charter ? chip("Charter", counts.charter, "--vi", "charter") : ""}${chip("Private", counts.private || 0, "--ye", "private")}${chip("Military", counts.military || 0, "--pk", "military")}${chip("Police", counts.police || 0, "--bl", "police")}${counts.ambulance ? chip("Ambulance", counts.ambulance, "--gn", "ambulance") : ""}${counts.notable ? chip("★ Notable", counts.notable, "--or", "notable") : ""}</span>
       ${this._range === null ? "" : `<span class="range">RANGE ${[6, 12, 25, 50].map((n) => `<button data-nm="${n}" class="${Math.abs(n * 1.15078 - max) < max * 0.08 ? "on" : ""}">${Math.round(n * 1.15078)} mi</button>`).join("")}${[6, 12, 25, 50].some((n) => Math.abs(n * 1.15078 - max) < max * 0.08) ? "" : `<b class="view">${max < 10 ? max.toFixed(1) : Math.round(max)} mi</b>`}</span>`}
       ${this._alert ? `<span class="alertset" title="Alerts fire for police, military and emergency aircraft inside this distance">ALERT<button data-alert="-1" aria-label="Alert distance down">−</button><b>${this._alert.v} mi</b><button data-alert="1" aria-label="Alert distance up">+</button></span>` : ""}
       ${a.error ? `<span class="error">${esc(a.error)}</span>` : ""}`;
@@ -400,7 +401,7 @@ class FlightRadarCard extends HTMLElement {
     for (const b of this.shadowRoot.querySelectorAll(".range button")) b.onclick = () => { this._view = Number(b.dataset.nm) * 1.15078; this._rangeReq = 0; this._setRange(Number(b.dataset.nm)); this._redraw(); };
     $(".rings").innerHTML = [1, 2, 3, 4].map((i) => `<div class="ring" style="inset:${50 - i * 12.5}%"><span>${(max * i / 4).toFixed(i === 4 ? 0 : 1)} mi</span></div>`).join("")
       + (this._alert && this._alert.v <= max ? `<div class="ring alert" style="inset:${50 - this._alert.v / max * 50}%"><span>ALERT ${this._alert.v} mi</span></div>` : "");
-    const color = (k) => `var(--${{ airline: "cy", private: "ye", military: "pk", police: "bl", ambulance: "gn" }[k] || "ye"})`;
+    const color = (k) => `var(--${{ airline: "cy", charter: "vi", private: "ye", military: "pk", police: "bl", ambulance: "gn" }[k] || "ye"})`;
     const live = new Set();
     for (const f of flights) {
       live.add(f.hex);

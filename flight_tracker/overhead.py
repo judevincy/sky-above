@@ -185,7 +185,29 @@ def watchlist(hexes):
     return {r[0]: dict(zip(keys, r[1:])) for r in rows}
 
 
-def classify(reg, call, owner, flags, airline, listed=None):
+def goes_somewhere(stops):
+    """True for a route between two different airports. Training flights are listed as A to A."""
+    places = {(s["latitude"], s["longitude"]) for s in stops if s and "latitude" in s and "longitude" in s}
+    return len(places) > 1
+
+
+def is_charter(call, cache, now):
+    """Company jets, charters and flying schools use airline-style callsigns too, but have no
+    regular route. Says True only when both route sources answered and neither knows one, and
+    no other flight with the same three-letter code has had a route."""
+    rk = route_key(call)
+    if not rk:
+        return False
+    listed, db = cache.get("route:" + rk), cache.get("callsign:" + call)
+    route = (db or {}).get("d") or {}
+    if goes_somewhere((listed or {}).get("d") or []) or goes_somewhere(
+            [route.get("origin"), route.get("destination")]):
+        cache["code:" + rk[:3]] = {"t": now, "d": True}
+        return False
+    return bool(listed and db) and "code:" + rk[:3] not in cache
+
+
+def classify(reg, call, owner, flags, airline, listed=None, charter=False):
     reg, call, low, listed = reg.upper(), call.upper(), owner.lower(), listed or {}
     if listed.get("group") == "Pol":
         return "police"
@@ -197,6 +219,8 @@ def classify(reg, call, owner, flags, airline, listed=None):
         return "ambulance"
     if flags & 1:
         return "military"
+    if charter:
+        return "charter"
     # Airline callsigns look like BAW123 or EZY31XA. Use that when the route lookup has no airline.
     return "airline" if airline or AIRLINE_CALL.match(call) else "private"
 
@@ -269,7 +293,8 @@ def build(items, home_lat, home_lon, nm, cache, now):
         listed = watch.get(h) or {}
         reg = p.get("r") or info.get("registration") or listed.get("reg") or ""
         owner = tidy(p.get("ownOp") or info.get("registered_owner")) or listed.get("operator") or ""
-        kind = classify(reg, call, owner, p.get("dbFlags", 0), airline, listed)
+        kind = classify(reg, call, owner, p.get("dbFlags", 0), airline, listed,
+                        is_charter(call, cache, now))
         # adsb.lol's route list first, because adsbdb.com often has an out-of-date route
         stops = (cache.get("route:" + route_key(call)) or {}).get("d") or []
         o, t = pick_leg(p["lat"], p["lon"], p.get("track"), stops)
@@ -287,7 +312,8 @@ def build(items, home_lat, home_lon, nm, cache, now):
             "notable": listed.get("category") or "", "tags": listed.get("tags") or "",
             "link": listed.get("link") or "",
             "heli": is_heli(p, info),
-            "dest": (t.get("municipality") or t.get("name")) if ok else "Route not known",
+            "dest": (t.get("municipality") or t.get("name")) if ok
+                    else "No public route" if kind in ("charter", "private") else "Route not known",
             "dest_code": (t.get("iata_code") or t.get("icao_code") or "") if ok else "",
             "origin": (o.get("municipality") or o.get("name") or "") if ok else "",
             "origin_code": (o.get("iata_code") or o.get("icao_code") or "") if ok else "",
@@ -307,7 +333,7 @@ def build(items, home_lat, home_lon, nm, cache, now):
 
 def result(flights, nm, error, updated):
     counts = {k: sum(f["kind"] == k for f in flights)
-              for k in ("airline", "private", "military", "police", "ambulance")}
+              for k in ("airline", "charter", "private", "military", "police", "ambulance")}
     return {"updated": updated, "radius_nm": nm, "counts": counts, "error": error,
             "flights": flights}
 
