@@ -13,7 +13,7 @@ Airline, private, military and police aircraft on one Home Assistant card. No ac
 
 [Features](#features) · [Install](#install) · [Alerts](#5-set-up-phone-alerts) · [Troubleshooting](#troubleshooting) · [Notes](#notes) · [Support](#support)
 
-<img src="docs/screenshot.png" alt="Sky Above radar with map layer, 58 mile range" width="760">
+<img src="docs/screenshot.png" alt="Sky Above radar at 58 miles, with airline, charter, private, air ambulance and notable aircraft" width="760">
 
 Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 
