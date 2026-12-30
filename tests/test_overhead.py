@@ -80,6 +80,69 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(overhead.classify("", "HLE12", "", 0, ""), "ambulance")
 
 
+def airport(code, lat, lon):
+    return {"name": code + " Airport", "location": code.title(), "iata": code, "icao": "",
+            "lat": lat, "lon": lon}
+
+
+AMS, MAN = airport("AMS", 52.3086, 4.76389), airport("MAN", 53.3537, -2.27495)
+CAG = {"latitude": 39.2515, "longitude": 9.05428, "municipality": "Cagliari", "iata_code": "CAG"}
+AMS_DB = {"latitude": 52.3086, "longitude": 4.76389, "municipality": "Amsterdam", "iata_code": "AMS"}
+
+
+class RouteTests(unittest.TestCase):
+    """No network: lookup() is replaced, so only the choice between sources is tested."""
+
+    def build(self, answers, call="KLM89A", lat=53.3, lon=-1.5, track=280):
+        original = overhead.lookup
+        self.asked = []
+
+        def fake(job):
+            self.asked.append(job)
+            return "{}:{}".format(*job), answers.get(job[0]), True
+        overhead.lookup = fake
+        try:
+            item = record(hex="~abc123", flight=call, lat=lat, lon=lon, track=track)
+            return overhead.build([item], lat, lon, RADIUS_NM, {}, time.time())[0]
+        finally:
+            overhead.lookup = original
+
+    def test_route_list_beats_out_of_date_adsbdb_route(self):
+        f = self.build({"route": overhead.route_airports({"_airports": [AMS, MAN]}),
+                        "callsign": {"origin": AMS_DB, "destination": CAG,
+                                     "airline": {"name": "KLM"}}})
+        self.assertEqual((f["origin_code"], f["dest_code"], f["who"]), ("AMS", "MAN", "KLM"))
+
+    def test_adsbdb_is_the_fallback(self):
+        f = self.build({"callsign": {"origin": AMS_DB, "destination":
+                                     {"latitude": 53.3537, "longitude": -2.27495, "iata_code": "MAN",
+                                      "municipality": "Manchester"}}})
+        self.assertEqual((f["origin_code"], f["dest_code"]), ("AMS", "MAN"))
+
+    def test_route_that_does_not_fit_the_position_is_hidden(self):
+        f = self.build({"callsign": {"origin": AMS_DB, "destination": CAG}})
+        self.assertEqual((f["dest"], f["dest_code"]), ("Route not known", ""))
+
+    def test_out_and_back_route_follows_the_direction_of_flight(self):
+        stops = overhead.route_airports({"_airports": [MAN, AMS, MAN]})
+        self.assertEqual(self.build({"route": stops}, track=280)["dest_code"], "MAN")
+        self.assertEqual(self.build({"route": stops}, track=100)["dest_code"], "AMS")
+
+    def test_route_list_is_only_asked_about_airline_callsigns(self):
+        self.build({}, call="GABCD")
+        self.assertNotIn("route", [kind for kind, _ in self.asked])
+
+    def test_route_key_drops_leading_zeros(self):
+        for call, key in (("EZY0012", "EZY12"), ("EZY0000", "EZY0"), ("EZY00AB", "EZY0AB"),
+                          ("KLM89A", "KLM89A"), ("GABCD", ""), ("", "")):
+            self.assertEqual(overhead.route_key(call), key)
+
+    def test_malformed_route_is_rejected(self):
+        for bad in ({"_airports": [dict(AMS, lat=None), MAN]}, {}):
+            with self.assertRaises((ValueError, KeyError)):
+                overhead.route_airports(bad)
+
+
 class PauseTests(unittest.TestCase):
     def test_no_pause_for_first_two_failures(self):
         st = {}

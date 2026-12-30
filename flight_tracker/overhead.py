@@ -12,6 +12,7 @@ PAUSE = os.path.join(HERE, "backoff.json")
 FI = "https://opendata.adsb.fi/api/v2/lat/{}/lon/{}/dist/{}"
 LOL = "https://api.adsb.lol/v2/lat/{}/lon/{}/dist/{}"
 DB = "https://api.adsbdb.com/v0/{}/{}"
+ROUTES = "https://vrs-standing-data.adsb.lol/routes/{}/{}.json"
 HELI_TYPES = {"EC20","EC30","EC35","EC45","EC55","EC75","H135","H145","H160","H175","A109","A119",
     "A139","A169","A189","S61","S70","S76","S92","B06","B105","B212","B412","B429","B505","R22",
     "R44","R66","EXPL","H47","CH47","H64","H60","NH90","PUMA","AS32","AS50","AS55","AS65","GAZL",
@@ -109,10 +110,24 @@ def bearing(a, b, c, d):
     return round((math.degrees(math.atan2(y, x)) + 360) % 360)
 
 
+def route_airports(res):
+    """Airports of one adsb.lol route, in flying order and in the adsbdb.com airport format."""
+    stops = []
+    for a in res["_airports"]:
+        if not all(isinstance(a[k], (int, float)) for k in ("lat", "lon")):
+            raise ValueError("bad airport")
+        stops.append({"latitude": a["lat"], "longitude": a["lon"], "name": a.get("name") or "",
+                      "municipality": a.get("location") or "", "iata_code": a.get("iata") or "",
+                      "icao_code": a.get("icao") or ""})
+    return stops
+
+
 def lookup(job):
     """Returns (key, data or None, cacheable)."""
     kind, ident = job
     try:
+        if kind == "route":
+            return kind + ":" + ident, route_airports(get(ROUTES.format(ident[:2], ident))), True
         res = get(DB.format(kind, urllib.parse.quote(ident)))["response"]
         return kind + ":" + ident, res["aircraft" if kind == "aircraft" else "flightroute"], True
     except urllib.error.HTTPError as e:
@@ -125,7 +140,7 @@ def fresh(cache, key, now):
     e = cache.get(key)
     if not e:
         return False
-    if key.startswith("callsign:"):
+    if key.startswith(("callsign:", "route:")):
         return now - e["t"] < 6 * 3600
     return e["d"] is not None or now - e["t"] < 86400
 
@@ -144,6 +159,14 @@ def is_heli(p, info):
 AIRLINE_CALL = re.compile(r"^[A-Z]{3}[0-9]{1,4}[A-Z]{0,2}$")
 
 
+def route_key(call):
+    """Callsign as the route list spells it (EZY0012 is EZY12), or "" if it cannot be in the list."""
+    if not AIRLINE_CALL.match(call):
+        return ""
+    number = call[3:].lstrip("0")
+    return call[:3] + (number if number[:1].isdigit() else "0" + number)
+
+
 def classify(reg, call, owner, flags, airline):
     reg, call, low = reg.upper(), call.upper(), owner.lower()
     if reg.startswith("G-POL") or call.startswith(("UKP", "NPAS")) or "police" in low:
@@ -154,6 +177,26 @@ def classify(reg, call, owner, flags, airline):
         return "military"
     # Airline callsigns look like BAW123 or EZY31XA. Use that when the route lookup has no airline.
     return "airline" if airline or AIRLINE_CALL.match(call) else "private"
+
+
+def detour(lat, lon, o, d):
+    """Extra km flown by going from o to d through this position."""
+    return 1.852 * (dist_nm(o["latitude"], o["longitude"], lat, lon)
+                    + dist_nm(lat, lon, d["latitude"], d["longitude"])
+                    - dist_nm(o["latitude"], o["longitude"], d["latitude"], d["longitude"]))
+
+
+def pick_leg(lat, lon, track, stops):
+    """The leg of a route that fits this position, or (None, None).
+    Out-and-back legs fit equally well, so the direction of flight settles those."""
+    legs = [(o, d) for o, d in zip(stops, stops[1:]) if plausible(lat, lon, o, d)]
+
+    def fit(leg):
+        turn = 0
+        if track is not None:
+            turn = abs((bearing(lat, lon, leg[1]["latitude"], leg[1]["longitude"]) - track + 180) % 360 - 180)
+        return round(detour(lat, lon, *leg)), turn
+    return min(legs, key=fit) if legs else (None, None)
 
 
 def plausible(lat, lon, o, d):
@@ -182,9 +225,12 @@ def build(items, home_lat, home_lon, nm, cache, now):
         h, call = p["hex"].strip().lower(), (p.get("flight") or "").strip().upper()
         if not h.startswith("~") and not fresh(cache, "aircraft:" + h, now):
             jobs.append(("aircraft", h))
+        rk = route_key(call)
+        if rk and not fresh(cache, "route:" + rk, now):
+            jobs.append(("route", rk))
         if call and not fresh(cache, "callsign:" + call, now):
             jobs.append(("callsign", call))
-    jobs = list(dict.fromkeys(jobs))[:12]
+    jobs = list(dict.fromkeys(jobs))[:18]
     if jobs:
         with ThreadPoolExecutor(max_workers=6) as pool:
             for key, data, keep in pool.map(lookup, jobs):
@@ -200,7 +246,11 @@ def build(items, home_lat, home_lon, nm, cache, now):
         reg = p.get("r") or info.get("registration") or ""
         owner = tidy(p.get("ownOp") or info.get("registered_owner"))
         kind = classify(reg, call, owner, p.get("dbFlags", 0), airline)
-        o, t = route.get("origin") or {}, route.get("destination") or {}
+        # adsb.lol's route list first, because adsbdb.com often has an out-of-date route
+        stops = (cache.get("route:" + route_key(call)) or {}).get("d") or []
+        o, t = pick_leg(p["lat"], p["lon"], p.get("track"), stops)
+        if not o:
+            o, t = route.get("origin") or {}, route.get("destination") or {}
         ok = bool(o and t) and plausible(p["lat"], p["lon"], o, t)
         alt = p.get("alt_baro", p.get("alt_geom"))
         rate = p.get("baro_rate", p.get("geom_rate")) or 0
@@ -211,7 +261,7 @@ def build(items, home_lat, home_lon, nm, cache, now):
             "reg": reg, "kind": kind, "who": airline or owner or "Owner not shared",
             "owner": owner, "type": p.get("desc") or info.get("type") or p.get("t") or "",
             "heli": is_heli(p, info),
-            "dest": (t.get("municipality") or t.get("name")) if ok else "Route not in database",
+            "dest": (t.get("municipality") or t.get("name")) if ok else "Route not known",
             "dest_code": (t.get("iata_code") or t.get("icao_code") or "") if ok else "",
             "origin": (o.get("municipality") or o.get("name") or "") if ok else "",
             "origin_code": (o.get("iata_code") or o.get("icao_code") or "") if ok else "",
@@ -266,7 +316,7 @@ def main():
         out = result(flights, nm, None, time.strftime("%H:%M:%S"))
         # drop old routes so the cache file stays small
         cache = {k: v for k, v in cache.items()
-                 if not k.startswith("callsign:") or now - v["t"] < 6 * 3600}
+                 if not k.startswith(("callsign:", "route:")) or now - v["t"] < 6 * 3600}
         try:
             save(CACHE, cache)
             save(LAST, {"t": now, "out": out})

@@ -167,6 +167,7 @@ map: false                        # optional, removes the map and its button
 | `Custom element doesn't exist: flight-radar-card` | The resource URL and type in step 4, then refresh the browser |
 | `Entity sensor.flights_overhead not found` | Packages are switched on (step 2) and you restarted |
 | `No live data` | Home Assistant can reach `opendata.adsb.fi` and `api.adsb.lol` |
+| `Route not known` on most airline flights | Home Assistant can reach `vrs-standing-data.adsb.lol` and `api.adsbdb.com`. Training, helicopter and private flights usually have no route |
 | No range buttons | `input_number.sky_above_radius` exists. It comes from the package |
 | No aircraft | Select a larger range, and check your home location |
 | No alerts | The phone test in step 5b works, the automation is on, and the radar range is at least the alert distance (14 miles by default) |
@@ -197,7 +198,7 @@ Left: a police helicopter alert (22 Dec 2026). Right: a military aircraft alert 
   ```
 
   Tap a police helicopter in the radar list to see its registration, callsign and owner, then add what you see (for example another callsign prefix inside the brackets, or another word to match in the owner name). No restart is needed, because the script runs again on every refresh. The ambulance rule on the next line works the same way. Military detection uses a flag in the data and is not country specific.
-- Data: [adsb.fi](https://adsb.fi) (personal, non-commercial use), adsb.lol, adsbdb.com. Check their terms.
+- Data: [adsb.fi](https://adsb.fi) (personal, non-commercial use), adsb.lol, adsbdb.com. Check their terms. Routes come from [Virtual Radar Server's standing data](https://github.com/vradarserver/standing-data) (CC0), served by adsb.lol, with adsbdb.com as the fallback.
 
 ## Support
 Sky Above is free. If it is useful to you, you can [buy me a coffee](https://buymeacoffee.com/judev).
