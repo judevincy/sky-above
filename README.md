@@ -159,7 +159,7 @@ Automations can use the `sky_above.track` and `sky_above.untrack` actions.
 
 <img src="docs/themes.png" alt="The radar in the Day, Amber and Colour-blind safe themes" width="760">
 
-**On a phone:** the full radar, two filters with the compass on, and only notable aircraft.
+**On a phone:** the full radar, two filters with the compass on, and the planes you track.
 
 <img src="docs/phone.png" alt="Sky Above on a phone in the Amber, Tokyo Night and Day themes" width="760">
 
