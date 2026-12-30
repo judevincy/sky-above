@@ -167,7 +167,7 @@ If you installed the card with HACS, update it from HACS. Copy the other new fil
 Delete the dashboard and the resource, delete the four files (and `cache.json`, `last.json` and `watchlist.db` in `/config/flight_tracker`), then restart. Remove the recorder and notify lines if you added them.
 
 ## Alert example
-<img src="alert-s24.jpg" alt="Phone notification: Police helicopter overhead, UKP41, 13.9 miles away" width="400"> <img src="alert-military-s24.jpg" alt="Phone notification: Military aircraft overhead, IRL283 Irish Air Corps, 13.1 miles away" width="400">
+<img src="alert-s24.webp" alt="Phone notification: Police helicopter overhead, UKP41, 13.9 miles away" width="400"> <img src="alert-military-s24.webp" alt="Phone notification: Military aircraft overhead, IRL283 Irish Air Corps, 13.1 miles away" width="400">
 
 Left: a police helicopter alert (22 Dec 2026). Right: a military aircraft alert (23 Dec 2026).
 

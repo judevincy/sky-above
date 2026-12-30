@@ -15,7 +15,7 @@ No accounts, no API keys, no YAML.
 
 [Features](#features) · **[New users](#new-users-install)** · **[Moving from version 1](#moving-from-version-1)** · [Tracking](#track-a-plane-or-a-flight-number) · [Alerts](#alerts) · [Troubleshooting](#troubleshooting) · [Notes](#notes) · [Support](#support)
 
-<img src="docs/screenshot.png" alt="Sky Above radar at 58 miles in the Catppuccin theme, with the details of a Ryanair plane open" width="760">
+<img src="docs/screenshot.webp" alt="Sky Above radar at 58 miles in the Catppuccin theme, with the details of a Ryanair plane open" width="760">
 
 Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 
@@ -141,7 +141,7 @@ Automations can use the `sky_above.track` and `sky_above.untrack` actions.
 - **Don't rely on them for safety or security.** Aircraft data is not authenticated, so anyone can send a false callsign.
   Never connect locks or alarms to it.
 
-<img src="docs/alert-s24.jpg" alt="Phone notification: Police helicopter overhead" width="380"> <img src="docs/alert-military-s24.jpg" alt="Phone notification: Military aircraft overhead" width="380">
+<img src="docs/alert-s24.webp" alt="Phone notification: Police helicopter overhead" width="380"> <img src="docs/alert-military-s24.webp" alt="Phone notification: Military aircraft overhead" width="380">
 
 ## Using the card
 | Feature | How |
@@ -157,11 +157,11 @@ Automations can use the `sky_above.track` and `sky_above.untrack` actions.
 | Map layer | **MAP ON/OFF** button, remembered per browser |
 | Compass mode | **COMPASS** button. Needs an `https://` address (Nabu Casa, a Cloudflare tunnel, DuckDNS and similar all work) and a phone with a compass. On a local `http://` address the radar works but the button explains that it needs https. Tested on Android over https |
 
-<img src="docs/themes.png" alt="The radar in the Day, Amber and Colour-blind safe themes" width="760">
+<img src="docs/themes.webp" alt="The radar in the Day, Amber and Colour-blind safe themes" width="760">
 
 **On a phone:** the full radar, two filters with the compass on, and the planes you track.
 
-<img src="docs/phone.png" alt="Sky Above on a phone in the Amber, Tokyo Night and Day themes" width="760">
+<img src="docs/phone.webp" alt="Sky Above on a phone in the Amber, Tokyo Night and Day themes" width="760">
 
 Card options:
 
