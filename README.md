@@ -15,7 +15,7 @@ No accounts, no API keys, no YAML.
 
 [Features](#features) · **[New users](#new-users-install)** · **[Moving from version 1](#moving-from-version-1)** · [Tracking](#track-a-plane-or-a-flight-number) · [Alerts](#alerts) · [Troubleshooting](#troubleshooting) · [Notes](#notes) · [Support](#support)
 
-<img src="docs/screenshot.png" alt="Sky Above radar at 58 miles, with airline, charter, private and notable aircraft" width="760">
+<img src="docs/screenshot.png" alt="Sky Above radar at 58 miles in the Catppuccin theme, with the details of a Ryanair plane open" width="760">
 
 Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 
@@ -32,7 +32,7 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 - **Track a plane or a flight number** and get an alert when it comes back
 - Phone alerts for police and military aircraft, emergencies (squawk 7700 and 7500) and notable aircraft
 - **Notable aircraft** from the community [Plane-Alert list](https://github.com/sdr-enthusiasts/plane-alert-db) (about 17,700): warbirds, air ambulances, coastguard, display teams and more
-- Tap a plane for its photo, route and details
+- Tap a plane for its photo, route and details, or open it on Flightradar24
 - Range buttons (7, 14, 29, 58 miles), zoom, map layer and compass mode
 - Nine colour themes, all checked for readable text, one of them colour-blind safe
 - Everything is set up on screen. There are no files to copy
@@ -156,6 +156,8 @@ Automations can use the `sky_above.track` and `sky_above.untrack` actions.
 | Alert distance | **ALERT − / +** at the top sets how close an aircraft must come before you get an alert. A dashed pink ring shows it on the radar |
 | Map layer | **MAP ON/OFF** button, remembered per browser |
 | Compass mode | **COMPASS** button. Needs an `https://` address (Nabu Casa, a Cloudflare tunnel, DuckDNS and similar all work) and a phone with a compass. On a local `http://` address the radar works but the button explains that it needs https. Tested on Android over https |
+
+<img src="docs/themes.png" alt="The radar in the Day, Amber and Colour-blind safe themes" width="760">
 
 Card options:
 
