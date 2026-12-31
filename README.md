@@ -34,6 +34,8 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 - Phone alerts for police and military aircraft, emergencies (squawk 7700 and 7500) and notable aircraft
 - **Notable aircraft** from the community [Plane-Alert list](https://github.com/sdr-enthusiasts/plane-alert-db) (about 17,700): warbirds, air ambulances, coastguard, display teams and more
 - Tap a plane for its photo, route and details, or open it on Flightradar24
+- Airport markers, an optional rain layer, and each plane's squawk in the list
+- With your own receiver: **positions every second**, planes on the ground, and wind and temperature where a plane sends them
 - Range buttons (7, 14, 29, 58 miles), zoom, map layer and compass mode
 - Nine colour themes, all checked for readable text, one of them colour-blind safe
 - Everything is set up on screen. There are no files to copy
@@ -160,6 +162,15 @@ Sky Above adds `/data/aircraft.json` for you. A full address ending in `.json` i
 
 - **Your receiver comes first.** Its position, height and speed replace the online ones for every aircraft it hears.
 - **Online data fills the gaps:** aircraft your antenna cannot hear, plus registration, owner and route.
+- **Live positions:** while the radar is open, planes your receiver hears move every second. Online-only planes, and
+  the sensor in Home Assistant, still update every 20 seconds, so your history does not grow.
+- **LIVE or ONLINE** beside each plane says whether your receiver hears it. Both are written out, not only coloured.
+- **On the ground:** an **On ground** button lists what your receiver hears on an airfield, including ground vehicles
+  and airport transmitters. They are not counted as in the sky and never alert. A parked plane sends its position
+  rarely, so the last one is kept for up to 10 minutes and its age is shown. Without a position it is listed but not
+  drawn. How much you hear on the ground depends on what stands between your antenna and the airport.
+- **More details** when you tap a plane: climb rate, autopilot height, airspeed, Mach, wind, outside temperature, ADS-B
+  or MLAT, signal strength and when it was last heard. A plane does not send all of these, so only what it sends is shown.
 - **Wider ranges:** 115 and 173 mile buttons appear. The list holds the nearest 50 aircraft and everything your receiver hears.
 - **If the receiver stops answering,** Sky Above carries on with online data and the card says so.
 - **If the internet feeds are down,** you still see what your receiver hears.
@@ -172,6 +183,8 @@ Sky Above adds `/data/aircraft.json` for you. A full address ending in `.json` i
 | Range | 7, 14, 29 and 58 mile buttons, plus 115 and 173 miles with [your own receiver](#your-own-ads-b-receiver). The last one you picked is remembered per browser |
 | Filters | Click a type at the top, such as **Private**, to show only that. Click more to add them, so **Private** and **Police** shows both. Click one again to drop it, or **In the sky** to show everything. Remembered per browser |
 | Charter / other | Company jets, charters and flying schools that use airline-style callsigns. They fly somewhere different each time, so free sources have no route for them and the card says "No public route". Private planes flying under their registration get the same wording |
+| Airports | Small markers. Tap one for its name, codes, distance and, with your own receiver, the planes on the ground there. Small airfields are marked at 29 miles or closer. The list is from [OurAirports](https://ourairports.com) (public domain) and comes with Sky Above |
+| Rain | **RAIN ON/OFF** button, off until you choose it, remembered per browser. Recent rain radar from [RainViewer](https://www.rainviewer.com/), whose free service is for personal and educational use only |
 | Zoom | Mouse wheel or pinch. Double-click to reset |
 | Aircraft details | Tap a plane or a list entry to see its details, track it, or open it on the **Live map** or **Flightradar24** |
 | Themes | **THEME** button: Neon, Tokyo Night, Catppuccin, Dracula, Radar green, Amber, Night, Day, Colour-blind safe, or **Auto** to follow Home Assistant's light and dark mode. Remembered per browser |
@@ -212,7 +225,8 @@ fit: false                        # optional, stops the radar sizing itself to t
 
 ## Notes
 - **Privacy:** only your position rounded to about 1 km, and the codes and callsigns of nearby aircraft, leave your home. The
-  map layer and fonts load from OpenStreetMap and Google Fonts.
+  map layer and fonts load from OpenStreetMap and Google Fonts. With **RAIN ON**, your browser asks RainViewer for the
+  rain picture over your area, which tells it roughly where you are.
 - **Sharing screenshots:** the radar is centred on your home. Use the 58 mile range, or turn the map off.
 - **Outside the UK:** police aircraft on the Plane-Alert list are recognised everywhere. Police and air ambulance
   callsigns are built in for the UK, Germany, France, Spain, Switzerland, Scandinavia and some others. Add your own for the

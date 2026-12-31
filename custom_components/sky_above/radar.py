@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 UA = "sky-above/2 (+https://github.com/judevincy/sky-above)"
 TIMEOUT = 6
 SHORT_TIMEOUT = 3  # for the receiver, and for the online feeds while it is answering
+GROUND_AGE = 600  # a parked aircraft sends its position rarely, so keep the last one this long
 FI = "https://opendata.adsb.fi/api/v2/lat/{}/lon/{}/dist/{}"
 LOL = "https://api.adsb.lol/v2/lat/{}/lon/{}/dist/{}"
 DB = "https://api.adsbdb.com/v0/{}/{}"
@@ -34,8 +35,9 @@ AMBULANCE = {
 
 MAX_BYTES = 5_000_000
 NUMBERS = ("lat", "lon", "gs", "track", "true_heading", "baro_rate", "geom_rate",
-           "alt_geom", "dbFlags")
-STRINGS = ("hex", "flight", "r", "t", "desc", "ownOp", "squawk", "category", "emergency")
+           "alt_geom", "dbFlags", "ias", "tas", "mach", "wd", "ws", "oat", "tat", "nav_altitude_mcp",
+           "rssi", "seen", "seen_pos")
+STRINGS = ("hex", "flight", "r", "t", "desc", "ownOp", "squawk", "category", "emergency", "type")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -124,7 +126,15 @@ def read_receiver(url):
     for p in map(clean, data["aircraft"]):
         if not p.get("hex") or _age(p, "seen") > 60:
             continue
-        if _age(p, "seen_pos") > 30:  # an old position must not replace a newer online one
+        if p.get("alt_baro") == "ground":
+            # readsb moves a position older than a minute to lastPosition
+            last = clean(p.get("lastPosition"))
+            if p.get("lat") is None and "lat" in last and "lon" in last:
+                p.update({k: last[k] for k in ("lat", "lon", "seen_pos") if k in last})
+            limit = GROUND_AGE
+        else:
+            limit = 30  # an old position must not replace a newer online one
+        if _age(p, "seen_pos") > limit:
             p.pop("lat", None)
             p.pop("lon", None)
         items.append(p)
@@ -349,15 +359,73 @@ def plausible(lat, lon, o, d):
         return False
 
 
-def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own=None, heard=()):
-    planes = []
+def source(kind):
+    """How the position was found, from the type readsb gives each aircraft."""
+    for start, name in (("adsb", "ADS-B"), ("adsr", "ADS-B"), ("adsc", "ADS-C"), ("mlat", "MLAT"),
+                        ("mode_s", "Mode S"), ("tisb", "TIS-B")):
+        if (kind or "").startswith(start):
+            return name
+    return ""
+
+
+def vehicle(p):
+    """Things on the airfield that are not aircraft."""
+    if p.get("t") == "TWR" or p.get("category") == "C3":
+        return "Tower"
+    return "Ground vehicle" if p.get("category") in ("C1", "C2") else ""
+
+
+def moving(p, home_lat, home_lon):
+    """What changes from second to second. Only what this record says is returned."""
+    out = {}
+    lat, lon = p.get("lat"), p.get("lon")
+    if lat is not None and lon is not None:
+        out["miles"] = round(dist_nm(home_lat, home_lon, lat, lon) * 1.15078, 1)
+        out["bearing"] = bearing(home_lat, home_lon, lat, lon)
+    alt = p.get("alt_baro", p.get("alt_geom"))
+    if isinstance(alt, (int, float)):
+        out["alt_ft"] = round(alt)
+    rate = p.get("baro_rate", p.get("geom_rate"))
+    if rate is not None:
+        out["vrate"] = round(rate)
+        out["climb"] = 1 if rate > 300 else -1 if rate < -300 else 0
+    if p.get("gs") is not None:
+        out["mph"] = round(p["gs"] * 1.15078)
+    track = p.get("track", p.get("true_heading"))
+    if track is not None:
+        out["track"] = round(track)
+    if p.get("squawk"):
+        out["squawk"] = p["squawk"]
+    for name, key, digits in (("selected_ft", "nav_altitude_mcp", 0), ("ias", "ias", 0), ("tas", "tas", 0),
+                              ("mach", "mach", 2), ("wind_dir", "wd", 0), ("wind_kt", "ws", 0),
+                              ("oat", "oat", 0), ("tat", "tat", 0), ("rssi", "rssi", 1), ("seen", "seen", 0)):
+        if p.get(key) is not None:
+            out[name] = round(p[key], digits) if digits else round(p[key])
+    if source(p.get("type")):
+        out["source"] = source(p["type"])
+    return out
+
+
+def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own=None, heard=None,
+          ground=None):
+    """The aircraft in the air, nearest first. heard: what the user's own receiver hears, or None
+    without a receiver. ground: a list that is filled with what that receiver hears on the ground."""
+    receiver, heard = heard is not None, heard or set()
+    planes, landed = [], []
     for p in map(clean, items):
         lat, lon, alt = p.get("lat"), p.get("lon"), p.get("alt_baro", p.get("alt_geom"))
-        if lat is None or lon is None or alt == "ground" or not p.get("hex"):
+        if not p.get("hex"):
             continue
-        d = dist_nm(home_lat, home_lon, lat, lon)
-        if d <= nm * 1.05:
+        d = None if lat is None or lon is None else dist_nm(home_lat, home_lon, lat, lon)
+        if d is not None and d > nm * 1.05:
+            continue
+        if alt == "ground":
+            # only from the user's own receiver, and listed even before it has sent a position
+            if ground is not None and p["hex"].strip().lower() in heard:
+                landed.append((d, p))
+        elif d is not None:
             planes.append((d, p))
+    landed.sort(key=lambda x: (x[0] is None, x[0] or 0))
     planes.sort(key=lambda x: x[0])
     # the nearest 50, plus any that the user tracks and all that their own receiver hears
     planes = planes[:50] + [
@@ -367,7 +435,7 @@ def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own
         or ("flight", (x[1].get("flight") or x[1].get("r") or "").strip().upper()) in keep]
 
     jobs = []
-    for _, p in planes:
+    for _, p in planes + landed:
         h, call = p["hex"].strip().lower(), (p.get("flight") or "").strip().upper()
         if not h.startswith("~") and not fresh(cache, "aircraft:" + h, now):
             jobs.append(("aircraft", h))
@@ -387,9 +455,9 @@ def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own
                 if keep:
                     cache[key] = {"t": now, "d": data}
 
-    watch = watchlist(watch_path, [p["hex"].strip().lower() for _, p in planes])
+    watch = watchlist(watch_path, [p["hex"].strip().lower() for _, p in planes + landed])
     flights = []
-    for d, p in planes:
+    for d, p in planes + landed:
         h, call = p["hex"].strip().lower(), (p.get("flight") or "").strip().upper()
         info = (cache.get("aircraft:" + h) or {}).get("d") or {}
         route = (cache.get("callsign:" + call) or {}).get("d") or {}
@@ -404,15 +472,28 @@ def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own
             company = company or ((cache.get("airline:" + call[:3]) or {}).get("d") or {}).get("name") or ""
         # adsb.lol's route list first, because adsbdb.com often has an out-of-date route
         stops = (cache.get("route:" + route_key(call)) or {}).get("d") or []
-        o, t = pick_leg(p["lat"], p["lon"], p.get("track"), stops)
-        if not o:
-            o, t = route.get("origin") or {}, route.get("destination") or {}
-        ok = (bool(o and t) and plausible(p["lat"], p["lon"], o, t)
-              and not wrong_way(p["lat"], p["lon"], p.get("track"), o, t))
-        alt = p.get("alt_baro", p.get("alt_geom"))
-        rate = p.get("baro_rate", p.get("geom_rate")) or 0
+        on_ground = p.get("alt_baro", p.get("alt_geom")) == "ground"
+        # without a position, an aircraft the receiver hears on the ground is near home
+        lat, lon = (home_lat, home_lon) if d is None else (p["lat"], p["lon"])
+        track = None if on_ground else p.get("track")  # taxiing points anywhere
+        if on_ground:
+            # parked at an airport, the leg in and the leg out fit equally well: then say neither
+            legs = [leg for leg in zip(stops, stops[1:]) if plausible(lat, lon, *leg)]
+            o, t = legs[0] if len(legs) == 1 else (None, None)
+            if not legs:
+                o, t = route.get("origin") or {}, route.get("destination") or {}
+        else:
+            o, t = pick_leg(lat, lon, track, stops)
+            if not o:
+                o, t = route.get("origin") or {}, route.get("destination") or {}
+        ok = (bool(o and t) and plausible(lat, lon, o, t)
+              and not wrong_way(lat, lon, track, o, t))
         squawk = p.get("squawk") or ""
-        flights.append({
+        now_values = moving(p, home_lat, home_lon)
+        if not (receiver and h in heard):  # signal and age are about the user's own antenna
+            now_values.pop("rssi", None)
+            now_values.pop("seen", None)
+        entry = {
             "hex": h, "flight": call or reg or h.upper(),
             "iata": (route.get("callsign_iata") or "") if airline else "",
             "reg": reg, "kind": kind, "who": airline or owner or company or "Owner not shared",
@@ -425,17 +506,23 @@ def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own
             "dest_code": (t.get("iata_code") or t.get("icao_code") or "") if ok else "",
             "origin": (o.get("municipality") or o.get("name") or "") if ok else "",
             "origin_code": (o.get("iata_code") or o.get("icao_code") or "") if ok else "",
-            "alt_ft": round(alt) if isinstance(alt, (int, float)) else None,
-            "climb": 1 if rate > 300 else -1 if rate < -300 else 0,
-            "mph": round(p["gs"] * 1.15078) if p.get("gs") is not None else None,
-            "track": round(p.get("track", p.get("true_heading", 0)) or 0),
-            "miles": round(d * 1.15078, 1),
-            "bearing": bearing(home_lat, home_lon, p["lat"], p["lon"]),
+            "alt_ft": None, "climb": 0, "mph": None, "track": 0, "miles": None, "bearing": None,
             "squawk": squawk,
             "emergency": squawk in ("7500", "7600", "7700")
                          or p.get("emergency") not in (None, "", "none"),
             "photo": info.get("url_photo_thumbnail") or "", "photo_big": info.get("url_photo") or "",
-        })
+            "live": h in heard if receiver else None,
+        }
+        entry.update(now_values)
+        if on_ground:
+            entry["vehicle"] = vehicle(p)
+            if entry["vehicle"]:
+                entry["who"] = entry["vehicle"]
+            if d is not None and p.get("seen_pos") is not None:
+                entry["position_age"] = round(p["seen_pos"])
+            ground.append(entry)
+        else:
+            flights.append(entry)
     return flights
 
 
@@ -478,6 +565,18 @@ class Radar:
             return None  # the web page is up, but the file is no longer being written
         return items
 
+    def live(self, lat, lon, known):
+        """What the receiver says now about the aircraft already listed. Nothing else is asked."""
+        items = self.listen(time.time())
+        if items is None:
+            return {"receiver": False, "planes": {}}
+        planes = {}
+        for p in items:
+            h = p["hex"].strip().lower()
+            if h in known:
+                planes[h] = moving(p, lat, lon)
+        return {"receiver": True, "planes": planes}
+
     def refresh(self, lat, lon, nm):
         now = time.time()
         if self.cache is None:
@@ -497,10 +596,13 @@ class Radar:
             if self.last and now - self.last_time <= 150:
                 return dict(self.last, error=error + ", showing last good result", **status)
             return dict(result([], nm, error, time.strftime("%H:%M:%S")), **status)
+        heard = {p["hex"].strip().lower() for p in own or ()} if self.receiver else None
+        ground = []
         out = result(build(items, lat, lon, nm, self.cache, now, self.watch_path, self.keep, self.own,
-                           {p["hex"].strip().lower() for p in own or ()}), nm, None,
-                     time.strftime("%H:%M:%S"))
+                           heard, ground), nm, None, time.strftime("%H:%M:%S"))
         out.update(status)
+        if self.receiver:
+            out["ground"] = ground
         self.last, self.last_time = out, now
         if now - self.saved > 900:
             self.store()
