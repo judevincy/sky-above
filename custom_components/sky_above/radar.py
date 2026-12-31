@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 UA = "sky-above/2 (+https://github.com/judevincy/sky-above)"
 TIMEOUT = 6
+SHORT_TIMEOUT = 3  # for the receiver, and for the online feeds while it is answering
 FI = "https://opendata.adsb.fi/api/v2/lat/{}/lon/{}/dist/{}"
 LOL = "https://api.adsb.lol/v2/lat/{}/lon/{}/dist/{}"
 DB = "https://api.adsbdb.com/v0/{}/{}"
@@ -45,9 +46,9 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 OPENER = urllib.request.build_opener(NoRedirect)
 
 
-def get(url):
+def get(url, timeout=TIMEOUT):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with OPENER.open(req, timeout=TIMEOUT) as r:
+    with OPENER.open(req, timeout=timeout) as r:
         raw = r.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError("response too large")
@@ -83,13 +84,14 @@ def save(path, data):
     os.replace(tmp, path)
 
 
-def feed(lat, lon, nm):
+def feed(lat, lon, nm, quick=False):
+    """quick: the receiver already has aircraft to show, so give up on the online feeds sooner."""
     errors = []
-    for url in (FI, LOL, FI):
+    for url in (FI, LOL) if quick else (FI, LOL, FI):
         try:
             if errors:
                 time.sleep(1)  # adsb.fi allows 1 request a second
-            data = get(url.format(lat, lon, nm))
+            data = get(url.format(lat, lon, nm), SHORT_TIMEOUT if quick else TIMEOUT)
             items = data.get("aircraft", data.get("ac"))
             if not isinstance(items, list):
                 raise ValueError("no aircraft list")
@@ -97,6 +99,56 @@ def feed(lat, lon, nm):
         except Exception as e:
             errors.append(type(e).__name__)
     return None, "No live data ({})".format(", ".join(errors))
+
+
+def receiver_url(text):
+    """The aircraft.json address of the user's own receiver, from whatever they typed. "" when empty."""
+    text = (text or "").strip()
+    if not text:
+        return ""
+    parts = urllib.parse.urlsplit(text if "://" in text else "http://" + text)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError("not a web address")
+    path = parts.path
+    if not path.endswith(".json"):
+        path = path.rstrip("/") + "/data/aircraft.json"
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, path, parts.query, ""))
+
+
+def read_receiver(url):
+    """What a readsb, tar1090 or dump1090-fa receiver hears now, and the time it wrote that."""
+    data = get(url, SHORT_TIMEOUT)
+    if not isinstance(data, dict) or not isinstance(data.get("aircraft"), list):
+        raise ValueError("no aircraft list")
+    items = []
+    for p in map(clean, data["aircraft"]):
+        if not p.get("hex") or _age(p, "seen") > 60:
+            continue
+        if _age(p, "seen_pos") > 30:  # an old position must not replace a newer online one
+            p.pop("lat", None)
+            p.pop("lon", None)
+        items.append(p)
+    return items, data.get("now")
+
+
+def _age(p, key):
+    value = p.get(key, 0)
+    return value if isinstance(value, (int, float)) else 0
+
+
+def merge(online, own):
+    """Both lists, one record for each aircraft. The receiver's values are newer, so they win;
+    the online record fills what it does not send, such as registration, type and owner."""
+    out = {}
+    for p in map(clean, online):
+        if p.get("hex"):
+            out[p["hex"].strip().lower()] = p
+    for p in own:
+        key = p["hex"].strip().lower()
+        other = out.get(key, {})
+        flags = other.get("dbFlags", 0) | p.get("dbFlags", 0)
+        out[key] = {**other, **p, "dbFlags": flags}
+    return list(out.values())
 
 
 def next_pause(state, ok, now):
@@ -402,24 +454,43 @@ class Radar:
         self.cache_path = os.path.join(folder, "cache.json")
         self.cache, self.pause, self.keep, self.own = None, {}, set(), {}
         self.last, self.last_time, self.saved = None, 0, 0
+        self.receiver = ""  # address of the user's own receiver, if there is one
+        self.written, self.written_seen = None, 0
+
+    def listen(self, now):
+        """Aircraft from the user's receiver, or None when it is not answering."""
+        try:
+            items, written = read_receiver(self.receiver)
+        except Exception:  # noqa: BLE001 - the online feeds carry on
+            return None
+        if written != self.written:
+            self.written, self.written_seen = written, now
+        elif written is not None and now - self.written_seen > 10:
+            return None  # the web page is up, but the file is no longer being written
+        return items
 
     def refresh(self, lat, lon, nm):
         now = time.time()
         if self.cache is None:
             os.makedirs(self.folder, exist_ok=True)
             self.cache, self.saved = load(self.cache_path, {}), now
+        own = self.listen(now) if self.receiver else None
         if self.pause.get("until", 0) > now:
             items, error = None, "Feed unreachable, paused for {} s".format(int(self.pause["until"] - now) + 1)
         else:
             # only a rounded position (within about 1 km) leaves the house
-            items, error = feed(round(lat, 2), round(lon, 2), nm)
+            items, error = feed(round(lat, 2), round(lon, 2), nm, quick=own is not None)
             self.pause = next_pause(self.pause, items is not None, now)
+        if own is not None:
+            items, error = merge(items or [], own), None
+        status = {"receiver": own is not None} if self.receiver else {}
         if items is None:
             if self.last and now - self.last_time <= 150:
-                return dict(self.last, error=error + ", showing last good result")
-            return result([], nm, error, time.strftime("%H:%M:%S"))
+                return dict(self.last, error=error + ", showing last good result", **status)
+            return dict(result([], nm, error, time.strftime("%H:%M:%S")), **status)
         out = result(build(items, lat, lon, nm, self.cache, now, self.watch_path, self.keep, self.own), nm, None,
                      time.strftime("%H:%M:%S"))
+        out.update(status)
         self.last, self.last_time = out, now
         if now - self.saved > 900:
             self.store()

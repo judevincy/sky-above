@@ -124,6 +124,24 @@ async def test_unload_and_options(hass, sky):
     assert entry.options["notify"] == ["notify.other"] and entry.state is config_entries.ConfigEntryState.LOADED
     assert await hass.config_entries.async_unload(entry.entry_id)
 
+async def test_receiver_in_the_options(hass, sky):
+    entry = await add(hass)
+    base = {"notify": ["notify.phone"], "categories": ["Historic"], "url": "/x"}
+
+    async def save(address):
+        r = await hass.config_entries.options.async_init(entry.entry_id)
+        r = await hass.config_entries.options.async_configure(r["flow_id"], {**base, "receiver": address})
+        await hass.async_block_till_done(wait_background_tasks=True)
+        return r
+
+    with patch("custom_components.sky_above.radar.read_receiver", side_effect=OSError):
+        assert (await save("192.168.1.50:8080"))["errors"] == {"receiver": "no_receiver"}
+    assert (await save("ftp://x"))["errors"] == {"receiver": "bad_address"}
+    with patch("custom_components.sky_above.radar.read_receiver", return_value=([], 1)):
+        assert (await save("192.168.1.50:8080"))["type"] == "create_entry"
+        assert entry.runtime_data.radar.receiver == "http://192.168.1.50:8080/data/aircraft.json"
+
+
 async def test_own_callsigns_in_the_options(hass, sky):
     entry = await add(hass)
     assert entry.runtime_data.radar.own == {"police": [], "ambulance": []}     # nothing changes for people upgrading

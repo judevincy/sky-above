@@ -11,7 +11,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector as sel
 
-from . import legacy
+from . import legacy, radar
 from .const import (
     ALERTS,
     ALERT_EMERGENCY,
@@ -23,6 +23,7 @@ from .const import (
     CONF_NOTIFY,
     CONF_POLICE,
     CONF_RADIUS,
+    CONF_RECEIVER,
     CONF_SWITCH_OLD,
     CONF_URL,
     DEFAULT_ALERT_MILES,
@@ -49,6 +50,25 @@ def alerts_selector() -> sel.SelectSelector:
         options=list(ALERTS), multiple=True, mode=sel.SelectSelectorMode.LIST, translation_key="alerts"))
 
 
+async def check_receiver(hass: HomeAssistant, text: str) -> str | None:
+    """The error to show for this receiver address, or None when it answers."""
+    try:
+        url = radar.receiver_url(text)
+    except ValueError:
+        return "bad_address"
+    if url:
+        try:
+            await hass.async_add_executor_job(radar.read_receiver, url)
+        except Exception:  # noqa: BLE001 - off, wrong address or not an aircraft list
+            return "no_receiver"
+    return None
+
+
+def receiver_field(value: str, **kwargs: Any) -> dict[Any, Any]:
+    """The optional box for the user's own receiver. Suggested, not a default, so it can be emptied."""
+    return {vol.Optional(CONF_RECEIVER, description={"suggested_value": value}, **kwargs): sel.TextSelector()}
+
+
 class SkyAboveConfigFlow(ConfigFlow, domain=DOMAIN):
     """Adds Sky Above, and takes over from the older version if it is there."""
 
@@ -59,8 +79,11 @@ class SkyAboveConfigFlow(ConfigFlow, domain=DOMAIN):
         old = await legacy.async_find(self.hass)
         errors: dict[str, str] = {}
         if user_input is not None:
+            receiver = user_input.get(CONF_RECEIVER, "").strip()
+            if error := await check_receiver(self.hass, receiver):
+                errors[CONF_RECEIVER] = error
             switched = bool(user_input.get(CONF_SWITCH_OLD) and old.file)
-            if switched:
+            if switched and not errors:
                 try:
                     await self.hass.async_add_executor_job(legacy.switch_off, old.file)
                 except OSError:
@@ -76,7 +99,7 @@ class SkyAboveConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_SWITCH_OLD: switched,
                     },
                     options={CONF_NOTIFY: user_input.get(CONF_NOTIFY, []), CONF_URL: DEFAULT_URL,
-                             CONF_CATEGORIES: DEFAULT_CATEGORIES},
+                             CONF_CATEGORIES: DEFAULT_CATEGORIES, CONF_RECEIVER: receiver},
                 )
 
         on = [a for a in ALERTS if old.alerts.get(a)] if old.active else [ALERT_POLICE_MILITARY, ALERT_EMERGENCY]
@@ -88,6 +111,7 @@ class SkyAboveConfigFlow(ConfigFlow, domain=DOMAIN):
             vol.Required(CONF_ALERT_MILES, default=shown[CONF_ALERT_MILES]): sel.NumberSelector(
                 sel.NumberSelectorConfig(min=1, max=50, step=1, unit_of_measurement="mi",
                                          mode=sel.NumberSelectorMode.BOX)),
+            **receiver_field(shown.get(CONF_RECEIVER, ""), default=""),
         }
         step = "user"
         if old.active:
@@ -124,6 +148,11 @@ class SkyAboveOptionsFlow(OptionsFlow):
                 items = user_input.get(key, "").replace(",", " ").split()
                 if not all(OWN.fullmatch(i) for i in items):
                     errors[key] = "bad_callsign"
+            # only a changed address is tried, so a receiver that is off does not block other settings
+            receiver = user_input.get(CONF_RECEIVER, "").strip()
+            if receiver != self.config_entry.options.get(CONF_RECEIVER, ""):
+                if error := await check_receiver(self.hass, receiver):
+                    errors[CONF_RECEIVER] = error
             if not errors:
                 return self.async_create_entry(data=user_input)
         o = user_input or self.config_entry.options
@@ -134,6 +163,7 @@ class SkyAboveOptionsFlow(OptionsFlow):
         except AttributeError:  # not running yet
             known = []
         return self.async_show_form(step_id="init", data_schema=vol.Schema({
+            **receiver_field(o.get(CONF_RECEIVER, "")),
             vol.Optional(CONF_NOTIFY, default=o.get(CONF_NOTIFY, [])): phones(self.hass, o.get(CONF_NOTIFY, [])),
             vol.Optional(CONF_CATEGORIES, default=categories): sel.SelectSelector(sel.SelectSelectorConfig(
                 options=sorted(set(known) | set(categories) | set(DEFAULT_CATEGORIES)), multiple=True,

@@ -13,7 +13,7 @@ No accounts, no API keys, no YAML.
 ![API keys](https://img.shields.io/badge/API%20keys-none-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
-[Features](#features) · **[New users](#new-users-install)** · **[Moving from version 1](#moving-from-version-1)** · [Tracking](#track-a-plane-or-a-flight-number) · [Alerts](#alerts) · [Troubleshooting](#troubleshooting) · [Notes](#notes) · [Support](#support)
+[Features](#features) · **[New users](#new-users-install)** · **[Moving from version 1](#moving-from-version-1)** · [Tracking](#track-a-plane-or-a-flight-number) · [Own receiver](#your-own-ads-b-receiver) · [Alerts](#alerts) · [Troubleshooting](#troubleshooting) · [Notes](#notes) · [Support](#support)
 
 <img src="docs/screenshot.webp" alt="Sky Above radar at 58 miles in the Catppuccin theme, with the details of a Ryanair plane open" width="760">
 
@@ -29,6 +29,7 @@ Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
 
 ## Features
 - Radar and flight list: airline, charter, private, military, police, air ambulance
+- **Works with or without your own ADS-B receiver.** Online data by default; add your receiver and it is used first
 - **Track a plane or a flight number** and get an alert when it comes back
 - Phone alerts for police and military aircraft, emergencies (squawk 7700 and 7500) and notable aircraft
 - **Notable aircraft** from the community [Plane-Alert list](https://github.com/sdr-enthusiasts/plane-alert-db) (about 17,700): warbirds, air ambulances, coastguard, display teams and more
@@ -142,6 +143,27 @@ Automations can use the `sky_above.track` and `sky_above.untrack` actions.
   Never connect locks or alarms to it.
 
 <img src="docs/alert-s24.webp" alt="Phone notification: Police helicopter overhead" width="380"> <img src="docs/alert-military-s24.webp" alt="Phone notification: Military aircraft overhead" width="380">
+
+## Your own ADS-B receiver
+
+Optional. Without one, Sky Above uses online data and there is nothing to do.
+
+With one, open **Settings > Devices & services > Sky Above > Configure** and type its address:
+
+| Your software | Address to type |
+|---|---|
+| ultrafeeder, tar1090 in Docker | `192.168.1.50:8080` (use your own address and port) |
+| PiAware (SkyAware) | `192.168.1.50/skyaware` |
+| tar1090 installed beside readsb or dump1090-fa | `192.168.1.50/tar1090` |
+
+Sky Above adds `/data/aircraft.json` for you. A full address ending in `.json` is used as it is.
+
+- **Your receiver comes first.** Its position, height and speed replace the online ones for every aircraft it hears.
+- **Online data fills the gaps:** aircraft your antenna cannot hear, plus registration, owner and route.
+- **If the receiver stops answering,** Sky Above carries on with online data and the card says so.
+- **If the internet feeds are down,** you still see what your receiver hears.
+- It needs the `aircraft.json` of readsb or a current dump1090-fa. Other formats, such as the FR24 feeder's own page,
+  do not work.
 
 ## Using the card
 | Feature | How |
