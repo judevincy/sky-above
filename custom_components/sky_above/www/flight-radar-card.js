@@ -378,7 +378,7 @@ class FlightRadarCard extends HTMLElement {
     if (fits) radar.style.setProperty("--size", `${size}px`);
     // the card changed size with the details open: move them, or switch between beside and centred
     const pop = $(".pop");
-    if (this._sel && this._how) this._how === "side" && this._wide() ? this._beside(pop) : (this._how === "side") !== this._wide() && this._mark();
+    if ((this._sel || this._apt) && this._how) this._how === "side" && this._wide() ? this._beside(pop) : (this._how === "side") !== this._wide() && this._mark();
   }
   // Put each plane name where it covers nothing: right, left, below or above. If there is no room it is hidden until
   // you point at the plane, select it or zoom in. The list always has every name. The most important planes go first.
