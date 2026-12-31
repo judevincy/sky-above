@@ -156,6 +156,8 @@ Optional. Without one, Sky Above uses online data and there is nothing to do.
 
 With one, open **Settings > Devices & services > Sky Above > Configure** and type its address:
 
+<img src="docs/receiver-setup.webp" alt="The Sky Above settings box for your ADS-B receiver address" width="578">
+
 | Your software | Address to type |
 |---|---|
 | ultrafeeder, tar1090 in Docker | `192.168.1.50:8080` (use your own address and port) |
