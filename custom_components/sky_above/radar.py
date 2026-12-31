@@ -2,6 +2,8 @@
 import json, math, os, re, sqlite3, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+from . import operators
+
 UA = "sky-above/2 (+https://github.com/judevincy/sky-above)"
 TIMEOUT = 6
 SHORT_TIMEOUT = 3  # for the receiver, and for the online feeds while it is answering
@@ -17,8 +19,8 @@ HELI_TYPES = {"EC20","EC30","EC35","EC45","EC55","EC75","H135","H145","H160","H1
 
 
 # Charter companies by callsign, each checked by hand. adsbdb.com cannot be used for this: it still
-# gives JFU to Jet4you of Morocco, for example. Only used when no owner is known.
-CHARTER = {"JFU": "Jetfly Aviation UK", "JFA": "Jetfly Aviation", "NJU": "NetJets UK"}
+# gives JFU to Jet4you of Morocco, for example. These are always shown as charter.
+CHARTER = {"JFU": "Jetfly Aviation UK", "JFA": "Jetfly Aviation", "NJU": "NetJets UK", "LXJ": "Flexjet"}
 
 # Police and air ambulance operators by callsign, each one found in the FAA's list of operator codes (JO 7340.2).
 # Only used when a number follows: a Dutch private plane, PH-HCA, flies as PHHCA and is not the police of Hessen (PHH).
@@ -298,6 +300,17 @@ def mine(entries, reg, call):
     return False
 
 
+def operator_name(call, listed, airline):
+    """Who flies under this callsign's code: checked by hand, then the operator list, then adsbdb.com."""
+    if not AIRLINE_CALL.match(call):
+        return airline
+    name = CHARTER.get(call[:3]) or listed.get(call[:3], "")
+    # the same company, written better by adsbdb.com: "easyJet", not "Easyjet Uk"
+    if airline and plain(name).startswith(plain(airline)):
+        return airline
+    return name or airline
+
+
 def classify(reg, call, owner, flags, airline, listed=None, charter=False, own=None):
     reg, call, low, listed, own = reg.upper(), call.upper(), owner.lower(), listed or {}, own or {}
     for kind in ("police", "ambulance"):  # what the user typed comes first
@@ -407,10 +420,10 @@ def moving(p, home_lat, home_lon):
 
 
 def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own=None, heard=None,
-          ground=None):
+          ground=None, names=None):
     """The aircraft in the air, nearest first. heard: what the user's own receiver hears, or None
     without a receiver. ground: a list that is filled with what that receiver hears on the ground."""
-    receiver, heard = heard is not None, heard or set()
+    receiver, heard, names = heard is not None, heard or set(), names or {}
     planes, landed = [], []
     for p in map(clean, items):
         lat, lon, alt = p.get("lat"), p.get("lon"), p.get("alt_baro", p.get("alt_geom"))
@@ -446,6 +459,7 @@ def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own
             jobs.append(("callsign", call))
         # a callsign with no listed route still starts with its airline's code
         elif (AIRLINE_CALL.match(call) and not (cache["callsign:" + call].get("d") or {}).get("airline")
+                and call[:3] not in names and call[:3] not in CHARTER
                 and not fresh(cache, "airline:" + call[:3], now)):
             jobs.append(("airline", call[:3]))
     jobs = list(dict.fromkeys(jobs))[:18]
@@ -465,11 +479,11 @@ def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own
         listed = watch.get(h) or {}
         reg = p.get("r") or info.get("registration") or listed.get("reg") or ""
         owner = tidy(p.get("ownOp") or info.get("registered_owner")) or listed.get("operator") or ""
-        kind = classify(reg, call, owner, p.get("dbFlags", 0), airline, listed,
-                        is_charter(call, cache, now), own)
-        company = CHARTER.get(call[:3], "") if kind == "charter" else ""
-        if AIRLINE_CALL.match(call):  # last resort for the name: who owns the callsign's code
-            company = company or ((cache.get("airline:" + call[:3]) or {}).get("d") or {}).get("name") or ""
+        charter = is_charter(call, cache, now) or bool(AIRLINE_CALL.match(call)) and call[:3] in CHARTER
+        kind = classify(reg, call, owner, p.get("dbFlags", 0), airline, listed, charter, own)
+        company = operator_name(call, names, airline)
+        if not company and not owner and AIRLINE_CALL.match(call):  # last resort: adsbdb.com's name for the code
+            company = ((cache.get("airline:" + call[:3]) or {}).get("d") or {}).get("name") or ""
         # adsb.lol's route list first, because adsbdb.com often has an out-of-date route
         stops = (cache.get("route:" + route_key(call)) or {}).get("d") or []
         on_ground = p.get("alt_baro", p.get("alt_geom")) == "ground"
@@ -496,7 +510,7 @@ def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own
         entry = {
             "hex": h, "flight": call or reg or h.upper(),
             "iata": (route.get("callsign_iata") or "") if airline else "",
-            "reg": reg, "kind": kind, "who": airline or owner or company or "Owner not shared",
+            "reg": reg, "kind": kind, "who": company or owner or "Owner not shared",
             "owner": owner, "type": p.get("desc") or info.get("type") or listed.get("type") or p.get("t") or "",
             "notable": listed.get("category") or "", "tags": listed.get("tags") or "",
             "link": listed.get("link") or "",
@@ -548,6 +562,8 @@ class Radar:
         self.folder = folder
         self.watch_path = os.path.join(folder, "watchlist.db")
         self.cache_path = os.path.join(folder, "cache.json")
+        self.operators_path = os.path.join(folder, "operators.json")
+        self.names = None  # read from disk when first needed, and again after a download
         self.cache, self.pause, self.keep, self.own = None, {}, set(), {}
         self.last, self.last_time, self.saved = None, 0, 0
         self.receiver = ""  # address of the user's own receiver, if there is one
@@ -582,6 +598,8 @@ class Radar:
         if self.cache is None:
             os.makedirs(self.folder, exist_ok=True)
             self.cache, self.saved = load(self.cache_path, {}), now
+        if self.names is None:
+            self.names = operators.load(self.operators_path)["names"]
         own = self.listen(now) if self.receiver else None
         if self.pause.get("until", 0) > now:
             items, error = None, "Feed unreachable, paused for {} s".format(int(self.pause["until"] - now) + 1)
@@ -599,7 +617,7 @@ class Radar:
         heard = {p["hex"].strip().lower() for p in own or ()} if self.receiver else None
         ground = []
         out = result(build(items, lat, lon, nm, self.cache, now, self.watch_path, self.keep, self.own,
-                           heard, ground), nm, None, time.strftime("%H:%M:%S"))
+                           heard, ground, self.names), nm, None, time.strftime("%H:%M:%S"))
         out.update(status)
         if self.receiver:
             out["ground"] = ground

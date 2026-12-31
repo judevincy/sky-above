@@ -129,13 +129,13 @@ class RouteTests(unittest.TestCase):
         f = self.build({}, call="NJU320D")
         self.assertEqual((f["kind"], f["dest"], f["who"]), ("charter", "No public route", "NetJets UK"))
 
-    def test_charter_company_name_only_fills_a_gap(self):
+    def test_charter_company_name_comes_before_the_owner(self):
         self.assertEqual(self.build({}, call="JFU06WL")["who"], "Jetfly Aviation UK")
         item = record(flight="JFU06WL", ownOp="Someone Else")
         cache = {k + "JFU6WL": {"t": time.time(), "d": None} for k in ("route:", "callsign:")}
         cache["callsign:JFU06WL"] = cache["callsign:JFU6WL"]
         f = radar.build([item], HOME_LAT, HOME_LON, RADIUS_NM, cache, time.time())[0]
-        self.assertEqual((f["kind"], f["who"]), ("charter", "Someone Else"))
+        self.assertEqual((f["kind"], f["who"], f["owner"]), ("charter", "Jetfly Aviation UK", "Someone Else"))
 
     def test_private_plane_has_no_public_route(self):
         f = self.build({}, call="N542JB")
