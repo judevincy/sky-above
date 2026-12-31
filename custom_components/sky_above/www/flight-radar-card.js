@@ -6,6 +6,9 @@ const CATEGORY = { "Flying Doctors": "Air ambulance" };
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const compass = (b) => ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(b / 45) % 8];
 const icon = (heli) => `<svg viewBox="0 0 24 24"><path d="${heli ? HELI : PLANE}"/></svg>`;
+// range buttons in nautical miles. The two wide ones only show with the user's own receiver.
+const RANGES = [6, 12, 25, 50];
+const WIDE = [...RANGES, 100, 150];
 const CUT = "polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)";
 
 // Colours: cy airline, ye private, pk military, bl police, gn ambulance, or notable and tracked, vi charter.
@@ -168,7 +171,7 @@ class FlightRadarCard extends HTMLElement {
       this._restored = true;
       let saved = null;
       try { saved = Number(localStorage.getItem("sky-above-range")); } catch (e) {}
-      if ([6, 12, 25, 50].includes(saved) && saved !== this._range) { this._view = saved * 1.15078; this._rangeReq = saved; this._setRange(saved); }
+      if (WIDE.includes(saved) && saved <= (Number(range.attributes?.max) || 50) && saved !== this._range) { this._view = saved * 1.15078; this._rangeReq = saved; this._setRange(saved); }
     }
     // only the integration can track, so the buttons stay hidden with the older package
     const tr = hass.states["sensor.sky_above_tracked"];
@@ -264,18 +267,24 @@ class FlightRadarCard extends HTMLElement {
       if (hit) this._select(hit.dataset.hex);
     });
   }
+  // Wider ranges need a receiver of your own, and an integration new enough to accept them.
+  _ranges() {
+    const st = this._hass?.states;
+    const own = st?.[this._config.entity]?.attributes.receiver !== undefined;
+    return own && Number(st[this._ids.radius]?.attributes?.max) >= WIDE.at(-1) ? WIDE : RANGES;
+  }
   // Zoom: mouse wheel, or pinch on a touch screen. Double-click resets. Shows a smaller range, so planes spread out.
   _zoomInit() {
     const radar = this.shadowRoot.querySelector(".radar");
     radar.style.touchAction = "pan-x pan-y";
     const set = (v) => {
       const full = this._full || 1, cur = Math.min(this._view || full, full);
-      const nv = Math.max(0.5, Math.min(v, 50 * 1.15078));
+      const nv = Math.max(0.5, Math.min(v, this._ranges().at(-1) * 1.15078));
       if (Math.abs(nv - cur) < 0.001 * cur) return;
       this._view = nv;
       if (nv > full) {
         // zooming out past the data we hold: ask for the next range up
-        const nm = [6, 12, 25, 50].find((n) => n * 1.15078 >= Math.max(nv - 0.01, full + 0.1));
+        const nm = this._ranges().find((n) => n * 1.15078 >= Math.max(nv - 0.01, full + 0.1));
         if (nm && nm > (this._rangeReq || 0)) { this._rangeReq = nm; this._setRange(nm); }
       }
       this._redraw();
@@ -622,7 +631,7 @@ class FlightRadarCard extends HTMLElement {
       return `<span class="chip${on ? " on" : picked.length ? " dim" : ""}" data-kind="${kind}" style="--c:var(${c})" title="${hint}">${label} ${n}</span>`;
     };
     $("header").innerHTML = `<h1>${esc(this._config.title)}</h1><span class="live"><i></i>LIVE</span><span class="tag">AIRSPACE SCAN // ACTIVE</span>
-      <span class="ctl">${this._range === null ? "" : `<span class="range">RANGE ${[6, 12, 25, 50].map((n) => `<button data-nm="${n}" class="${Math.abs(n * 1.15078 - max) < max * 0.08 ? "on" : ""}">${Math.round(n * 1.15078)} mi</button>`).join("")}${[6, 12, 25, 50].some((n) => Math.abs(n * 1.15078 - max) < max * 0.08) ? "" : `<b class="view">${max < 10 ? max.toFixed(1) : Math.round(max)} mi</b>`}</span>`}
+      <span class="ctl">${this._range === null ? "" : `<span class="range">RANGE ${this._ranges().map((n) => `<button data-nm="${n}" class="${Math.abs(n * 1.15078 - max) < max * 0.08 ? "on" : ""}">${Math.round(n * 1.15078)} mi</button>`).join("")}${this._ranges().some((n) => Math.abs(n * 1.15078 - max) < max * 0.08) ? "" : `<b class="view">${max < 10 ? max.toFixed(1) : Math.round(max)} mi</b>`}</span>`}
       ${this._alert ? `<span class="alertset" title="Alerts fire for police, military and emergency aircraft inside this distance">ALERT<button data-alert="-1" aria-label="Alert distance down">−</button><b>${this._alert.v} mi</b><button data-alert="1" aria-label="Alert distance up">+</button></span>` : ""}</span>
       <span class="chips">${chip("In the sky", inRange.length, "--cy", "all")}${chip("Airline", counts.airline || 0, "--cy", "airline")}${chip("Charter", counts.charter || 0, "--vi", "charter")}${chip("Private", counts.private || 0, "--ye", "private")}${chip("Military", counts.military || 0, "--pk", "military")}${chip("Police", counts.police || 0, "--bl", "police")}${chip("Ambulance", counts.ambulance || 0, "--gn", "ambulance")}${chip("★ Notable", counts.notable, "--or", "notable")}${this._tracked && this._tracked.length ? chip("◎ Tracked", `${counts.tracked}/${this._tracked.length}`, "--or", "tracked") : ""}${this._filters.has("tracked") ? `<span class="chip" data-tracklist style="--c:var(--or);cursor:pointer;margin-left:6px" title="See everything you track, and stop tracking">Manage tracked</span>` : ""}</span>
       ${a.error ? `<span class="error">${esc(a.error)}</span>` : ""}`;

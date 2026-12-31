@@ -160,6 +160,7 @@ Sky Above adds `/data/aircraft.json` for you. A full address ending in `.json` i
 
 - **Your receiver comes first.** Its position, height and speed replace the online ones for every aircraft it hears.
 - **Online data fills the gaps:** aircraft your antenna cannot hear, plus registration, owner and route.
+- **Wider ranges:** 115 and 173 mile buttons appear. The list holds the nearest 50 aircraft and everything your receiver hears.
 - **If the receiver stops answering,** Sky Above carries on with online data and the card says so.
 - **If the internet feeds are down,** you still see what your receiver hears.
 - It needs the `aircraft.json` of readsb or a current dump1090-fa. Other formats, such as the FR24 feeder's own page,
@@ -168,7 +169,7 @@ Sky Above adds `/data/aircraft.json` for you. A full address ending in `.json` i
 ## Using the card
 | Feature | How |
 |---|---|
-| Range | 7, 14, 29 and 58 mile buttons. The last one you picked is remembered per browser |
+| Range | 7, 14, 29 and 58 mile buttons, plus 115 and 173 miles with [your own receiver](#your-own-ads-b-receiver). The last one you picked is remembered per browser |
 | Filters | Click a type at the top, such as **Private**, to show only that. Click more to add them, so **Private** and **Police** shows both. Click one again to drop it, or **In the sky** to show everything. Remembered per browser |
 | Charter / other | Company jets, charters and flying schools that use airline-style callsigns. They fly somewhere different each time, so free sources have no route for them and the card says "No public route". Private planes flying under their registration get the same wording |
 | Zoom | Mouse wheel or pinch. Double-click to reset |

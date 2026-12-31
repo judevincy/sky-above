@@ -347,7 +347,7 @@ def plausible(lat, lon, o, d):
         return False
 
 
-def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own=None):
+def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own=None, heard=()):
     planes = []
     for p in map(clean, items):
         lat, lon, alt = p.get("lat"), p.get("lon"), p.get("alt_baro", p.get("alt_geom"))
@@ -357,10 +357,11 @@ def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own
         if d <= nm * 1.05:
             planes.append((d, p))
     planes.sort(key=lambda x: x[0])
-    # the nearest 50, plus any that the user tracks
+    # the nearest 50, plus any that the user tracks and all that their own receiver hears
     planes = planes[:50] + [
         x for x in planes[50:]
-        if ("aircraft", x[1]["hex"].strip().lower()) in keep
+        if x[1]["hex"].strip().lower() in heard
+        or ("aircraft", x[1]["hex"].strip().lower()) in keep
         or ("flight", (x[1].get("flight") or x[1].get("r") or "").strip().upper()) in keep]
 
     jobs = []
@@ -488,7 +489,8 @@ class Radar:
             if self.last and now - self.last_time <= 150:
                 return dict(self.last, error=error + ", showing last good result", **status)
             return dict(result([], nm, error, time.strftime("%H:%M:%S")), **status)
-        out = result(build(items, lat, lon, nm, self.cache, now, self.watch_path, self.keep, self.own), nm, None,
+        out = result(build(items, lat, lon, nm, self.cache, now, self.watch_path, self.keep, self.own,
+                           {p["hex"].strip().lower() for p in own or ()}), nm, None,
                      time.strftime("%H:%M:%S"))
         out.update(status)
         self.last, self.last_time = out, now
