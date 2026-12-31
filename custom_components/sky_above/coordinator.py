@@ -21,11 +21,12 @@ from .const import (
     CONF_AMBULANCE,
     CONF_POLICE,
     CONF_RADIUS,
+    CONF_RECEIVER,
     DEFAULT_ALERT_MILES,
     DEFAULT_RADIUS,
     DOMAIN,
 )
-from .radar import Radar
+from .radar import Radar, receiver_url
 from .tracking import Tracker
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,6 +45,7 @@ class SkyAboveCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.radar = Radar(hass.config.path(STORAGE_DIR, DOMAIN))
         # the user's own callsigns and registrations, on top of the built-in ones
         self.radar.own = {k: entry.options.get(k, "").replace(",", " ").split() for k in (CONF_POLICE, CONF_AMBULANCE)}
+        self.radar.receiver = receiver_url(entry.options.get(CONF_RECEIVER, ""))
         self.tracker = Tracker(hass, self)
         self.radius = float(entry.data.get(CONF_RADIUS, DEFAULT_RADIUS))
         self.alert_miles = float(entry.data.get(CONF_ALERT_MILES, DEFAULT_ALERT_MILES))

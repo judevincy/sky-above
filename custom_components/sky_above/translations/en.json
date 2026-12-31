@@ -7,11 +7,13 @@
         "data": {
           "notify": "Phones to alert",
           "alerts": "Alerts",
-          "alert_miles": "Alert distance"
+          "alert_miles": "Alert distance",
+          "receiver": "Your ADS-B receiver (optional)"
         },
         "data_description": {
           "notify": "Leave empty for no phone alerts.",
-          "alert_miles": "Alerts are sent when an aircraft comes closer than this."
+          "alert_miles": "Alerts are sent when an aircraft comes closer than this.",
+          "receiver": "The address of your own receiver, such as 192.168.1.50:8080. It needs readsb, tar1090 or dump1090-fa (PiAware). Leave empty to use online data only."
         }
       },
       "switch": {
@@ -21,10 +23,12 @@
           "notify": "Phones to alert",
           "alerts": "Alerts",
           "alert_miles": "Alert distance",
-          "switch_old": "Turn off the older version for me"
+          "switch_old": "Turn off the older version for me",
+          "receiver": "Your ADS-B receiver (optional)"
         },
         "data_description": {
-          "switch_old": "Renames packages/overhead_flights.yaml to overhead_flights.yaml.disabled. To go back, remove Sky Above here, rename the file back and restart."
+          "switch_old": "Renames packages/overhead_flights.yaml to overhead_flights.yaml.disabled. To go back, remove Sky Above here, rename the file back and restart.",
+          "receiver": "The address of your own receiver, such as 192.168.1.50:8080. It needs readsb, tar1090 or dump1090-fa (PiAware). Leave empty to use online data only."
         }
       },
       "switch_by_hand": {
@@ -33,12 +37,18 @@
         "data": {
           "notify": "Phones to alert",
           "alerts": "Alerts",
-          "alert_miles": "Alert distance"
+          "alert_miles": "Alert distance",
+          "receiver": "Your ADS-B receiver (optional)"
+        },
+        "data_description": {
+          "receiver": "The address of your own receiver, such as 192.168.1.50:8080. It needs readsb, tar1090 or dump1090-fa (PiAware). Leave empty to use online data only."
         }
       }
     },
     "error": {
-      "rename_failed": "The old package file could not be renamed. Untick the last option and remove the file yourself."
+      "rename_failed": "The old package file could not be renamed. Untick the last option and remove the file yourself.",
+      "bad_address": "That is not a web address.",
+      "no_receiver": "No aircraft list was found there. Check the address, or leave it empty."
     }
   },
   "options": {
@@ -50,18 +60,22 @@
           "categories": "Notable aircraft to alert for",
           "police": "Extra police callsigns",
           "ambulance": "Extra air ambulance callsigns",
-          "url": "Page an alert opens"
+          "url": "Page an alert opens",
+          "receiver": "Your ADS-B receiver (optional)"
         },
         "data_description": {
           "categories": "Category names come from the Plane-Alert list. Flying Doctors are air ambulances.",
           "police": "Only for aircraft Sky Above misses. Type the start of a callsign, such as UKP, or a full registration, such as G-ABCD. Separate them with commas.",
           "ambulance": "The same for air ambulances.",
-          "url": "The address of the dashboard with your radar."
+          "url": "The address of the dashboard with your radar.",
+          "receiver": "The address of your own receiver, such as 192.168.1.50:8080. It needs readsb, tar1090 or dump1090-fa (PiAware). Leave empty to use online data only."
         }
       }
     },
     "error": {
-      "bad_callsign": "Use letters, numbers and dashes only, 2 to 10 characters each, separated by commas."
+      "bad_callsign": "Use letters, numbers and dashes only, 2 to 10 characters each, separated by commas.",
+      "bad_address": "That is not a web address.",
+      "no_receiver": "No aircraft list was found there. Check the address, or leave it empty."
     }
   },
   "selector": {
