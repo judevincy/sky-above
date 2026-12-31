@@ -15,7 +15,11 @@ No accounts, no API keys, no YAML.
 
 [Features](#features) · **[New users](#new-users-install)** · **[Moving from version 1](#moving-from-version-1)** · [Tracking](#track-a-plane-or-a-flight-number) · [Own receiver](#your-own-ads-b-receiver) · [Alerts](#alerts) · [Troubleshooting](#troubleshooting) · [Notes](#notes) · [Support](#support)
 
-<img src="docs/screenshot.webp" alt="Sky Above radar at 58 miles in the Catppuccin theme, with the details of a Ryanair plane open" width="760">
+<img src="docs/screenshot.webp" alt="Sky Above radar at 58 miles with airport markers and the list of planes" width="760">
+
+**Tap a plane** to see its details.
+
+<img src="docs/details.webp" alt="Details window for a Loganair flight in the middle of the radar" width="760">
 
 Based on an original idea and spec by **[Jeremy Igoe](https://www.facebook.com/jezigoe)**. Built with Claude.
 
