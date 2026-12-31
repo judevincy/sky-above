@@ -676,6 +676,8 @@ class FlightRadarCard extends HTMLElement {
       }
       this._rainAt = Date.now();
       this._rainBusy = false;
+      // switched off while the answer was on its way: no tiles may be asked for
+      if (!this._rainOn()) return this._drawRain();
       clearTimeout(this._rainT);
       this._rainT = setTimeout(() => { this._rainFrame = null; if (this.isConnected) this._drawRain(); }, RAIN_EVERY);
     }
