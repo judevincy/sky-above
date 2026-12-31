@@ -1,4 +1,4 @@
-"""Aircraft and flights the user picked on the radar. An alert is sent when one comes back."""
+"""Aircraft and flights the user picked on the radar. An alert is sent when one shows up again."""
 
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ class Tracker:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="too_many",
                                          translation_placeholders={"most": str(MOST)})
         self.items[key] = label or key[1].upper()
-        if any(key in keys(f) for f in self.coordinator.flights):
+        if any(key in keys(f) for f in self._here()):
             self.seen[key] = time.monotonic()  # already here, so wait until it has left
         await self._save()
 
@@ -82,6 +82,11 @@ class Tracker:
         self.seen.pop(key, None)
         await self._save()
 
+    def _here(self) -> list[dict[str, Any]]:
+        """In the air, then what the user's own receiver hears on the ground."""
+        data = self.coordinator.data or {}
+        return [*self.coordinator.flights, *({**f, "ground": True} for f in data.get("ground", []))]
+
     @callback
     def arrivals(self, radius: float) -> list[tuple[str, dict[str, Any]]]:
         """Picks that have come back since the last good refresh, one entry for each aircraft."""
@@ -90,7 +95,7 @@ class Tracker:
         blind = self.checked is None or now - self.checked > GONE or radius > (self.radius or 0)
         self.checked, self.radius = now, radius
         found = []
-        for f in self.coordinator.flights:
+        for f in self._here():
             hits = [k for k in keys(f) if k in self.items]
             fresh = [k for k in hits if now - self.seen.get(k, -GONE) >= GONE]
             for k in hits:

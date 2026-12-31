@@ -16,7 +16,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers import config_validation as cv
 from homeassistant.loader import async_get_integration
 
-from . import legacy, live
+from . import legacy, live, settings
 from .alerts import Alerter
 from .const import AIRPORTS_URL, CARD_URL, CONF_SWITCH_OLD, DOMAIN
 from .coordinator import SkyAboveCoordinator, SkyAboveEntry
@@ -37,6 +37,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await hass.http.async_register_static_paths([StaticPathConfig(AIRPORTS_URL, str(airports), True)])
     async_setup_actions(hass)
     live.async_setup(hass)
+    settings.async_setup(hass)
     return True
 
 

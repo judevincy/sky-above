@@ -64,6 +64,20 @@ async def check_receiver(hass: HomeAssistant, text: str) -> str | None:
     return None
 
 
+async def check_options(hass: HomeAssistant, new: dict[str, Any], old: dict[str, Any]) -> dict[str, str]:
+    """What is wrong with these options, by field. Used by the Configure screen and by the radar."""
+    errors: dict[str, str] = {}
+    for key in (CONF_POLICE, CONF_AMBULANCE):
+        if not all(OWN.fullmatch(i) for i in new.get(key, "").replace(",", " ").split()):
+            errors[key] = "bad_callsign"
+    # only a changed address is tried, so a receiver that is off does not block other settings
+    receiver = new.get(CONF_RECEIVER, "").strip()
+    if receiver != old.get(CONF_RECEIVER, ""):
+        if error := await check_receiver(hass, receiver):
+            errors[CONF_RECEIVER] = error
+    return errors
+
+
 def receiver_field(value: str, **kwargs: Any) -> dict[Any, Any]:
     """The optional box for the user's own receiver. Suggested, not a default, so it can be emptied."""
     return {vol.Optional(CONF_RECEIVER, description={"suggested_value": value}, **kwargs): sel.TextSelector()}
@@ -144,15 +158,7 @@ class SkyAboveOptionsFlow(OptionsFlow):
         """The one options screen."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            for key in (CONF_POLICE, CONF_AMBULANCE):
-                items = user_input.get(key, "").replace(",", " ").split()
-                if not all(OWN.fullmatch(i) for i in items):
-                    errors[key] = "bad_callsign"
-            # only a changed address is tried, so a receiver that is off does not block other settings
-            receiver = user_input.get(CONF_RECEIVER, "").strip()
-            if receiver != self.config_entry.options.get(CONF_RECEIVER, ""):
-                if error := await check_receiver(self.hass, receiver):
-                    errors[CONF_RECEIVER] = error
+            errors = await check_options(self.hass, user_input, self.config_entry.options)
             if not errors:
                 return self.async_create_entry(data=user_input)
         o = user_input or self.config_entry.options

@@ -50,6 +50,15 @@ def title(rule: str, f: dict[str, Any]) -> str:
     return f"{f['kind'].title()} {craft} overhead"
 
 
+def tracked(label: str, f: dict[str, Any]) -> tuple[str, str]:
+    """Title and text for a tracked aircraft that has shown up again."""
+    if not f.get("ground"):
+        return f"Tracked: {label} is back", message("tracked", f)
+    where = "No position yet." if f["miles"] is None else f"{f['miles']} miles away."
+    return (f"Tracked: {label} is active, on the ground",
+            f"{f['flight']}, {f['who']}. {f['type'] or 'Type unknown'}. Your receiver hears it on the ground. {where}")
+
+
 def message(rule: str, f: dict[str, Any]) -> str:
     """Second line of the notification."""
     parts = [f"{f['flight']}, {f['who']}. {f['type'] or 'Type unknown'}."]
@@ -85,8 +94,7 @@ class Alerter:
         if not data or data.get("error") or not self.coordinator.last_update_success:
             return
         for label, f in self.coordinator.tracker.arrivals(data["radius_nm"]):
-            self.entry.async_create_task(
-                self.hass, self.send(f"Tracked: {label} is back", message("tracked", f), f["photo"]))
+            self.entry.async_create_task(self.hass, self.send(*tracked(label, f), f["photo"]))
         matches = {name: near(self.coordinator, test) for name, (_, test) in self.rules.items()}
         before, self.inside = self.inside, {n: {f["hex"] for f in fl} for n, fl in matches.items()}
         if before is None:
