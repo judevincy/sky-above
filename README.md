@@ -15,7 +15,11 @@ No accounts, no API keys, no YAML.
 
 [Features](#features) · **[New users](#new-users-install)** · **[Moving from version 1](#moving-from-version-1)** · [Tracking](#track-a-plane-or-a-flight-number) · [Own receiver](#your-own-ads-b-receiver) · [Alerts](#alerts) · [Troubleshooting](#troubleshooting) · [Notes](#notes) · [Support](#support)
 
-<img src="docs/screenshot.webp" alt="Sky Above radar at 58 miles in the Catppuccin theme, with the details of a Ryanair plane open" width="760">
+<img src="docs/screenshot.webp" alt="Sky Above radar at 58 miles with airport markers and the list of planes" width="760">
+
+**Tap a plane** to see its details.
+
+<img src="docs/details.webp" alt="Details window for a Loganair flight in the middle of the radar" width="760">
 
 Based on an original idea and spec by **[Jeremy Igoe](https://www.facebook.com/jezigoe)**. Built with Claude.
 
@@ -193,11 +197,11 @@ Sky Above adds `/data/aircraft.json` for you. A full address ending in `.json` i
 | Map layer | **MAP ON/OFF** button, remembered per browser |
 | Compass mode | **COMPASS** button. Needs an `https://` address (Nabu Casa, a Cloudflare tunnel, DuckDNS and similar all work) and a phone with a compass. On a local `http://` address the radar works but the button explains that it needs https. Tested on Android over https |
 
-<img src="docs/themes.webp" alt="The radar in the Day, Amber and Colour-blind safe themes" width="760">
+<img src="docs/themes.webp" alt="The radar in the Day, Neon and Colour-blind safe themes" width="760">
 
 **On a phone:** the full radar, two filters with the compass on, and the planes you track.
 
-<img src="docs/phone.webp" alt="Sky Above on a phone in the Amber, Tokyo Night and Day themes" width="760">
+<img src="docs/phone.webp" alt="Sky Above on a phone in the Radar green and Catppuccin themes, with rain showing, at 58 and 115 miles" width="760">
 
 Card options:
 
