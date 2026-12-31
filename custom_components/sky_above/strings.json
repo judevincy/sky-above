@@ -113,7 +113,7 @@
   "services": {
     "track": {
       "name": "Track",
-      "description": "Sends an alert when a plane or flight number comes back into radar range.",
+      "description": "Sends an alert when a plane or flight number shows up again, in the air or on the ground.",
       "fields": {
         "kind": {
           "name": "Kind",

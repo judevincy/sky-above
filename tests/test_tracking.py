@@ -94,3 +94,23 @@ def test_tracked_aircraft_survives_the_limit_of_fifty():
     assert len(radar.build(items, 52, -1.8, 50, {}, 0)) == 50
     kept = radar.build(items, 52, -1.8, 50, {}, 0, "", {("aircraft", "~0003b")})
     assert len(kept) == 51 and kept[-1]["hex"] == "~0003b"
+
+
+async def test_alert_as_soon_as_it_is_heard_on_the_ground_and_only_once(hass, sky, clock):
+    calls = async_mock_service(hass, "notify", "phone")
+    entry = await add(hass)
+    await track(hass)
+    coordinator = entry.runtime_data
+
+    async def seen(flights, ground):
+        coordinator.async_set_updated_data({"radius_nm": 25, "error": None, "flights": flights, "ground": ground,
+                                            "counts": {}, "updated": str(clock.now)})
+        await hass.async_block_till_done()
+
+    for _ in range(12):
+        clock.now += 60; await seen([], [])
+    clock.now += 20; await seen([], [plane(**{**JET, "miles": None})])
+    clock.now += 20; await seen([], [plane(**{**JET, "miles": 6.0})])
+    clock.now += 20; await seen([plane(**JET)], [])                     # taking off is the same visit
+    assert [c.data["title"] for c in calls] == ["Tracked: LX-FLS is active, on the ground"]
+    assert "No position yet." in calls[0].data["message"]

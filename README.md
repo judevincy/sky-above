@@ -34,7 +34,9 @@ Based on an original idea and spec by **[Jeremy Igoe](https://www.facebook.com/j
 ## Features
 - Radar and flight list: airline, charter, private, military, police, air ambulance
 - **Works with or without your own ADS-B receiver.** Online data by default; add your receiver and it is used first
-- **Track a plane or a flight number** and get an alert when it comes back
+- **Track a plane or a flight number** and get an alert when it shows up again, on the ground too with your own receiver
+- **Settings button** on the radar for alerts, phones and your receiver (admins only)
+- **All / My receiver / Online** filter with a count for each, when you have your own receiver
 - Phone alerts for police and military aircraft, emergencies (squawk 7700 and 7500) and notable aircraft
 - **Notable aircraft** from the community [Plane-Alert list](https://github.com/sdr-enthusiasts/plane-alert-db) (about 17,700): warbirds, air ambulances, coastguard, display teams and more
 - Tap a plane for its photo, route and details, or open it on Flightradar24
@@ -123,8 +125,10 @@ different things:
 | **Track this flight number (EZY64TP)** | That callsign, whichever plane flies it | A regular service, such as one a friend takes |
 
 - **You only need one.** If you pick both and they match the same plane, you still get a single alert.
-- **When it alerts:** when it comes back into radar range after at least 10 minutes away. That is anywhere in the
-  range you have selected, not only inside the alert distance. A smaller range means a smaller area is watched.
+- **When it alerts:** when it shows up after at least 10 minutes away. That is anywhere in the range you have
+  selected, not only inside the alert distance. A smaller range means a smaller area is watched.
+- **On the ground:** with your own receiver, you hear as soon as it starts transmitting, even while parked or taxiing,
+  such as at a nearby airport. Your receiver has to be able to pick it up there, and the airport has to be in range.
 - **Small private planes** usually show only the plane button, because their callsign is their registration.
 - **Airlines can change callsigns** from day to day, so a flight number may not return. The plane button is surer.
 - **To see only what you track:** tap **Tracked** at the top. **1/3** means one of your three is in range now.
