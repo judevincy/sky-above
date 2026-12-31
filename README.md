@@ -17,7 +17,7 @@ No accounts, no API keys, no YAML.
 
 <img src="docs/screenshot.webp" alt="Sky Above radar at 58 miles in the Catppuccin theme, with the details of a Ryanair plane open" width="760">
 
-Based on an original idea and spec by **Jeremy Igoe**. Built with Claude.
+Based on an original idea and spec by **[Jeremy Igoe](https://www.facebook.com/jezigoe)**. Built with Claude.
 
 </center>
 </div>
@@ -232,6 +232,12 @@ fit: false                        # optional, stops the radar sizing itself to t
   callsigns are built in for the UK, Germany, France, Spain, Switzerland, Scandinavia and some others. Add your own for the
   rest, see [Alerts](#alerts).
 - Data: [adsb.fi](https://adsb.fi) (personal, non-commercial use), adsb.lol, adsbdb.com. Check their terms. Routes come from [Virtual Radar Server's standing data](https://github.com/vradarserver/standing-data) (CC0), served by adsb.lol, with adsbdb.com as the fallback. Notable aircraft come from [Plane-Alert](https://github.com/sdr-enthusiasts/plane-alert-db) by SDR-Enthusiasts and contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Your Home Assistant downloads it directly, and it is not included in this repository.
+
+## Contributors
+| Who | What |
+|---|---|
+| [Jude Vincy](https://github.com/judevincy) | Author and maintainer |
+| [Jeremy Igoe](https://www.facebook.com/jezigoe) | Original idea and spec |
 
 ## Support
 Sky Above is free. If it is useful to you, you can [buy me a coffee](https://buymeacoffee.com/judev).
