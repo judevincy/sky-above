@@ -92,6 +92,10 @@ h1{margin:0;font:900 26px Orbitron,sans-serif;letter-spacing:3px;text-shadow:0 0
 .pop.mid dl{grid-template-columns:1fr 1fr;gap:8px 14px;margin:0}
 .pop.mid dl div{min-width:0;overflow-wrap:anywhere}
 .pop.mid dt{font-size:13px}
+/* on a wide card the details sit over the list, so the radar and the selected plane stay in view */
+.pop.mid.beside{position:fixed;right:auto;bottom:auto;margin:0;height:auto}
+.pop.beside::backdrop{background:transparent}
+.pop.mid.beside.slim .cols{grid-template-columns:minmax(0,1fr)}
 .pop img{display:block;width:100%;max-height:180px;object-fit:cover;margin:8px 0}
 .pop .close{float:right;cursor:pointer;border:0;background:none;color:var(--tx);font-size:22px;padding:0 6px}
 .pop dl{display:grid;gap:4px 12px;margin:8px 0;font-size:15px}
@@ -372,6 +376,9 @@ class FlightRadarCard extends HTMLElement {
     wrap.classList.toggle("fit", fits && beside);
     wrap.style.setProperty("--fit", `${room}px`);
     if (fits) radar.style.setProperty("--size", `${size}px`);
+    // the card changed size with the details open: move them, or switch between beside and centred
+    const pop = $(".pop");
+    if (this._sel && this._how) this._how === "side" && this._wide() ? this._beside(pop) : (this._how === "side") !== this._wide() && this._mark();
   }
   // Put each plane name where it covers nothing: right, left, below or above. If there is no room it is hidden until
   // you point at the plane, select it or zoom in. The list always has every name. The most important planes go first.
@@ -526,6 +533,8 @@ class FlightRadarCard extends HTMLElement {
     this._liveSync();
   }
   disconnectedCallback() {
+    const pop = this.shadowRoot?.querySelector(".pop");
+    if (pop && this._how === "side") this._shut(pop);
     document.removeEventListener("visibilitychange", this._onHidden);
     this._liveStop();
     clearTimeout(this._rainT);
@@ -780,17 +789,56 @@ class FlightRadarCard extends HTMLElement {
     this._sel = hex;
     this._mark();
   }
-  // Details open as a window in the middle of the screen. Theme and tracked list stay in the corner.
+  // Details open beside the radar when the card has two columns, otherwise in the middle of the screen. Theme and
+  // tracked list stay in the corner.
   _open(pop, mid) {
+    const side = mid && this._wide() && pop.isConnected && !!pop.showPopover;
+    const how = side ? "side" : mid && pop.isConnected ? "modal" : "plain";
+    if (this._how && this._how !== how) this._shut(pop);
+    this._how = how;
     pop.hidden = false;
     pop.classList.toggle("mid", mid);
-    const modal = pop.matches(":modal");
-    if (pop.open && modal !== mid) pop.close();
-    if (!pop.open) mid && pop.isConnected ? pop.showModal() : pop.show();
+    pop.classList.toggle("beside", side);
+    if (side) {
+      // a popover, not a modal window: it is on top of everything, and the radar can still be tapped
+      pop.setAttribute("popover", "manual");
+      if (!pop.matches(":popover-open")) pop.showPopover();
+      this._sideListen(true);
+      // once the caller has written the contents, which decide the width
+      queueMicrotask(() => this._how === "side" && this._beside(pop));
+    } else if (!pop.open) how === "modal" ? pop.showModal() : pop.show();
   }
   _shut(pop) {
+    this._sideListen(false);
+    pop.removeAttribute("popover"); // also closes it
     if (pop.open) pop.close();
     pop.hidden = true;
+    pop.classList.remove("beside", "slim");
+    for (const k of ["left", "top", "width", "maxHeight"]) pop.style[k] = "";
+    this._how = null;
+  }
+  _wide() {
+    return this.shadowRoot.querySelector(".wrap").clientWidth > 760;
+  }
+  _beside(pop) {
+    const list = this.shadowRoot.querySelector(".list").getBoundingClientRect();
+    const width = Math.floor(Math.min(pop.querySelector(".cols") ? 860 : 420, list.width)), top = Math.round(Math.max(8, Math.min(list.top, window.innerHeight * .4)));
+    Object.assign(pop.style, { left: `${Math.round(list.right - width)}px`, top: `${top}px`, width: `${width}px`, maxHeight: `${window.innerHeight - top - 8}px` });
+    pop.classList.toggle("slim", width < 560);
+  }
+  // a popover gets no Escape key of its own, and has to follow the list when the page moves
+  _sideListen(on) {
+    if (!!this._side === on) return;
+    const was = this._side;
+    this._side = on ? {
+      key: (e) => { if (e.key === "Escape") { this._list = this._themes = false; this._select(null); } },
+      move: () => this._beside(this.shadowRoot.querySelector(".pop")),
+    } : null;
+    const { key, move } = this._side || was;
+    const act = on ? "addEventListener" : "removeEventListener";
+    document[act]("keydown", key);
+    window[act]("scroll", move, true);
+    window[act]("resize", move);
   }
   _mark() {
     const root = this.shadowRoot;
