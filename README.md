@@ -197,7 +197,7 @@ Sky Above adds `/data/aircraft.json` for you. A full address ending in `.json` i
 | Map layer | **MAP ON/OFF** button, remembered per browser |
 | Compass mode | **COMPASS** button. Needs an `https://` address (Nabu Casa, a Cloudflare tunnel, DuckDNS and similar all work) and a phone with a compass. On a local `http://` address the radar works but the button explains that it needs https. Tested on Android over https |
 
-<img src="docs/themes.webp" alt="The radar in the Day, Amber and Colour-blind safe themes" width="760">
+<img src="docs/themes.webp" alt="The radar in the Day, Neon and Colour-blind safe themes" width="760">
 
 **On a phone:** the full radar, two filters with the compass on, and the planes you track.
 
