@@ -201,7 +201,7 @@ Sky Above adds `/data/aircraft.json` for you. A full address ending in `.json` i
 
 **On a phone:** the full radar, two filters with the compass on, and the planes you track.
 
-<img src="docs/phone.webp" alt="Sky Above on a phone in the Amber, Tokyo Night and Day themes" width="760">
+<img src="docs/phone.webp" alt="Sky Above on a phone in the Radar green and Catppuccin themes, with rain showing, at 58 and 115 miles" width="760">
 
 Card options:
 
