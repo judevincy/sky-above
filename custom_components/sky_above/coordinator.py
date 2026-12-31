@@ -61,11 +61,15 @@ class SkyAboveCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Every category in the Plane-Alert list. Blocking."""
         return watchlist.categories(self.radar.watch_path)
 
-    async def _async_update_data(self) -> dict[str, Any]:
+    def home(self) -> tuple[float, float]:
+        """The centre of the radar."""
         zone = self.hass.states.get("zone.home")
         attributes = zone.attributes if zone else {}
-        lat = attributes.get("latitude", self.hass.config.latitude)
-        lon = attributes.get("longitude", self.hass.config.longitude)
+        return (attributes.get("latitude", self.hass.config.latitude),
+                attributes.get("longitude", self.hass.config.longitude))
+
+    async def _async_update_data(self) -> dict[str, Any]:
+        lat, lon = self.home()
         radius = int(self.radius) if self.radius == int(self.radius) else self.radius
         try:
             return await self.hass.async_add_executor_job(self.radar.refresh, lat, lon, radius)

@@ -2,6 +2,7 @@
 
 DOMAIN = "sky_above"
 CARD_URL = "/sky_above_static/flight-radar-card.js"
+AIRPORTS_URL = "/sky_above_static/airports.json"
 
 CONF_NOTIFY = "notify"
 CONF_CATEGORIES = "categories"

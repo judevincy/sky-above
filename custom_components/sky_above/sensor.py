@@ -24,7 +24,7 @@ class Flights(SkyAboveEntity, SensorEntity):
 
     _attr_icon = "mdi:airplane"
     # far too much data to keep in the history database
-    _unrecorded_attributes = frozenset({"flights", "updated", "counts", "radius_nm", "error"})
+    _unrecorded_attributes = frozenset({"flights", "ground", "updated", "counts", "radius_nm", "error"})
 
     def __init__(self, coordinator) -> None:
         """Set the ids."""

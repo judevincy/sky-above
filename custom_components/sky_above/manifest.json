@@ -4,7 +4,7 @@
   "after_dependencies": ["command_line", "input_number", "template", "zone"],
   "codeowners": ["@judevincy"],
   "config_flow": true,
-  "dependencies": ["frontend", "http"],
+  "dependencies": ["frontend", "http", "websocket_api"],
   "documentation": "https://github.com/judevincy/sky-above",
   "integration_type": "service",
   "iot_class": "cloud_polling",

@@ -16,9 +16,9 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers import config_validation as cv
 from homeassistant.loader import async_get_integration
 
-from . import legacy
+from . import legacy, live
 from .alerts import Alerter
-from .const import CARD_URL, CONF_SWITCH_OLD, DOMAIN
+from .const import AIRPORTS_URL, CARD_URL, CONF_SWITCH_OLD, DOMAIN
 from .coordinator import SkyAboveCoordinator, SkyAboveEntry
 from .tracking import STORE, async_setup_actions
 
@@ -33,7 +33,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     card = Path(__file__).parent / "www" / "flight-radar-card.js"
     await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(card), False)])
     add_extra_js_url(hass, f"{CARD_URL}?v={version}")
+    airports = Path(__file__).parent / "www" / "airports.json"
+    await hass.http.async_register_static_paths([StaticPathConfig(AIRPORTS_URL, str(airports), True)])
     async_setup_actions(hass)
+    live.async_setup(hass)
     return True
 
 

@@ -59,6 +59,6 @@ def test_nine_themes_and_no_loose_colours():
 
 def test_nothing_is_faded_and_motion_can_be_off():
     css = CARD[CARD.index("const CSS = `"):CARD.index("class FlightRadarCard")]
-    faded = [m for m in re.findall(r"([^{}]+)\{[^{}]*opacity", css) if m.strip() not in (".map", "50%", ".wrap:before")]  # map, plane icon, backdrop
+    faded = [m for m in re.findall(r"([^{}]+)\{[^{}]*opacity", css) if m.strip().split("\n")[-1] not in (".map", ".rain", "50%", ".wrap:before")]  # map, rain, plane icon, backdrop
     assert not faded, faded      # fading took labels down to 2:1
     assert "prefers-reduced-motion:reduce" in CARD

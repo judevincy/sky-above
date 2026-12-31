@@ -15,8 +15,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: SkyAboveEntry, add: AddC
     """Add the settings."""
     c = entry.runtime_data
     add([
-        Setting(c, "radius", "sky_above_radius", "Sky Above radius", 6, "nmi", "mdi:radar"),
-        Setting(c, "alert_miles", "sky_above_alert_miles", "Sky Above alert distance", 1, "mi", "mdi:bell-ring"),
+        Setting(c, "radius", "sky_above_radius", "Sky Above radius", 6, 150, "nmi", "mdi:radar"),
+        Setting(c, "alert_miles", "sky_above_alert_miles", "Sky Above alert distance", 1, 50, "mi", "mdi:bell-ring"),
     ])
 
 
@@ -25,14 +25,15 @@ class Setting(SkyAboveEntity, RestoreNumber):
 
     _attr_mode = NumberMode.BOX
     _attr_entity_category = EntityCategory.CONFIG
-    _attr_native_max_value = 50
     _attr_native_step = 1
 
-    def __init__(self, coordinator, field: str, object_id: str, name: str, low: int, unit: str, icon: str) -> None:
+    def __init__(self, coordinator, field: str, object_id: str, name: str, low: int, high: int,
+                 unit: str, icon: str) -> None:
         """Set the ids."""
         super().__init__(coordinator, "number", object_id, object_id, name)
         self._field = field
         self._attr_native_min_value = low
+        self._attr_native_max_value = high
         self._attr_native_unit_of_measurement = unit
         self._attr_icon = icon
 

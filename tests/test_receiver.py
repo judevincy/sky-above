@@ -52,6 +52,30 @@ def test_old_messages_and_positions_are_left_out():
     assert "lat" not in items[0] and "lat" in items[1]
 
 
+def test_everything_heard_is_listed_beyond_the_nearest_50():
+    near = [rec("~%d" % i) for i in range(50)]
+    far = [rec("~far", lat=HOME[0] + 1), rec("~online", lat=HOME[0] + 1)]
+    with patch.object(radar, "lookup", side_effect=lambda job: (":".join(job), None, False)):
+        out = radar.build(near + far, *HOME, 150, {}, 0, heard={"~far"})
+    assert len(out) == 51 and out[-1]["hex"] == "~far"
+
+
+def test_airline_code_names_a_flight_with_no_listed_route():
+    asked = []
+
+    def lookup(job):
+        asked.append(job)
+        data = {"name": "Test Air"} if job[0] == "airline" else None
+        return ":".join(job), data, True
+
+    cache, items = {}, [rec("~1", flight="TST7W"), rec("~2", flight="GABCD")]
+    with patch.object(radar, "lookup", side_effect=lookup):
+        radar.build(items, *HOME, 25, cache, 1000)
+        out = radar.build(items, *HOME, 25, cache, 1001)
+    assert [f["who"] for f in out] == ["Test Air", "Owner not shared"]
+    assert [j for j in asked if j[0] == "airline"] == [("airline", "TST")]
+
+
 def run(tmp_path, own, online, times=(1000,), receiver=URL):
     """Refresh at each time. own is what the receiver's address answers, online is what the feeds answer."""
     sky = radar.Radar(str(tmp_path))
