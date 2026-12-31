@@ -193,6 +193,8 @@ def lookup(job):
         if kind == "route":
             return kind + ":" + ident, route_airports(get(ROUTES.format(ident[:2], ident))), True
         res = get(DB.format(kind, urllib.parse.quote(ident)))["response"]
+        if kind == "airline":
+            return kind + ":" + ident, res[0], True
         return kind + ":" + ident, res["aircraft" if kind == "aircraft" else "flightroute"], True
     except urllib.error.HTTPError as e:
         return kind + ":" + ident, None, e.code == 404
@@ -374,6 +376,10 @@ def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own
             jobs.append(("route", rk))
         if call and not fresh(cache, "callsign:" + call, now):
             jobs.append(("callsign", call))
+        # a callsign with no listed route still starts with its airline's code
+        elif (AIRLINE_CALL.match(call) and not (cache["callsign:" + call].get("d") or {}).get("airline")
+                and not fresh(cache, "airline:" + call[:3], now)):
+            jobs.append(("airline", call[:3]))
     jobs = list(dict.fromkeys(jobs))[:18]
     if jobs:
         with ThreadPoolExecutor(max_workers=6) as pool:
@@ -394,6 +400,8 @@ def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own
         kind = classify(reg, call, owner, p.get("dbFlags", 0), airline, listed,
                         is_charter(call, cache, now), own)
         company = CHARTER.get(call[:3], "") if kind == "charter" else ""
+        if AIRLINE_CALL.match(call):  # last resort for the name: who owns the callsign's code
+            company = company or ((cache.get("airline:" + call[:3]) or {}).get("d") or {}).get("name") or ""
         # adsb.lol's route list first, because adsbdb.com often has an out-of-date route
         stops = (cache.get("route:" + route_key(call)) or {}).get("d") or []
         o, t = pick_leg(p["lat"], p["lon"], p.get("track"), stops)
