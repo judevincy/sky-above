@@ -13,7 +13,7 @@ from homeassistant.helpers.event import async_call_later, async_track_time_chang
 from homeassistant.helpers.storage import STORAGE_DIR
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from . import watchlist
+from . import operators, watchlist
 from .const import (
     ALERTS,
     CONF_ALERT_MILES,
@@ -77,7 +77,12 @@ class SkyAboveCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise UpdateFailed(f"Could not read the aircraft: {err}") from err
 
     async def async_update_watchlist(self, *_: Any) -> None:
-        """Refresh the Plane-Alert list. The old list stays in use if this fails."""
+        """Refresh the Plane-Alert and operator lists. The old list stays in use if one fails."""
+        try:
+            if await self.hass.async_add_executor_job(operators.update, self.radar.operators_path):
+                self.radar.names = None  # read the new one at the next refresh
+        except Exception as err:  # noqa: BLE001 - network, disk or a changed list
+            _LOGGER.warning("The operator list was not updated: %s", err)
         try:
             count = await self.hass.async_add_executor_job(watchlist.update, self.radar.watch_path)
         except Exception as err:  # noqa: BLE001 - network, disk or a changed list
