@@ -183,10 +183,10 @@ Sky Above adds `/data/aircraft.json` for you. A full address ending in `.json` i
 | Range | 7, 14, 29 and 58 mile buttons, plus 115 and 173 miles with [your own receiver](#your-own-ads-b-receiver). The last one you picked is remembered per browser |
 | Filters | Click a type at the top, such as **Private**, to show only that. Click more to add them, so **Private** and **Police** shows both. Click one again to drop it, or **In the sky** to show everything. Remembered per browser |
 | Charter / other | Company jets, charters and flying schools that use airline-style callsigns. They fly somewhere different each time, so free sources have no route for them and the card says "No public route". Private planes flying under their registration get the same wording |
-| Airports | Small markers. Tap one for its name, codes, distance and, with your own receiver, the planes on the ground there. Small airfields are marked at 29 miles or closer. The list is from [OurAirports](https://ourairports.com) (public domain) and comes with Sky Above |
+| Airports | A control tower marks each one, at ranges up to 58 miles. Tap one for its name, codes, distance and, with your own receiver, the planes on the ground there. Small airfields are marked at 29 miles or closer. The list is from [OurAirports](https://ourairports.com) (public domain) and comes with Sky Above |
 | Rain | **RAIN ON/OFF** button, off until you choose it, remembered per browser. Recent rain radar from [RainViewer](https://www.rainviewer.com/), whose free service is for personal and educational use only |
 | Zoom | Mouse wheel or pinch. Double-click to reset |
-| Aircraft details | Tap a plane or a list entry to see its details, track it, or open it on the **Live map** or **Flightradar24** |
+| Aircraft details | Tap a plane or a list entry to open its details in the middle of the screen, track it, or open it on the **Live map** or **Flightradar24** |
 | Themes | **THEME** button: Neon, Tokyo Night, Catppuccin, Dracula, Radar green, Amber, Night, Day, Colour-blind safe, or **Auto** to follow Home Assistant's light and dark mode. Remembered per browser |
 | Screen size | The radar and its buttons always fit the window, and the list scrolls. On a phone the list is below the radar. If two plane names would overlap, one is hidden until you tap that plane or zoom in |
 | Alert distance | **ALERT − / +** at the top sets how close an aircraft must come before you get an alert. A dashed pink ring shows it on the radar |
