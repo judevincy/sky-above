@@ -56,7 +56,7 @@ def run(tmp_path, own, online, times=(1000,), receiver=URL):
     """Refresh at each time. own is what the receiver's address answers, online is what the feeds answer."""
     sky = radar.Radar(str(tmp_path))
     sky.receiver = receiver
-    reply = lambda url: own() if url == URL else {}
+    reply = lambda url, timeout=None: own() if url == URL else {}
     out = None
     with patch.object(radar, "get", side_effect=reply), patch.object(radar, "feed", return_value=online), \
             patch.object(radar, "lookup", side_effect=lambda job: (":".join(job), None, False)):
@@ -68,6 +68,19 @@ def run(tmp_path, own, online, times=(1000,), receiver=URL):
 
 def down():
     raise OSError
+
+
+@pytest.mark.parametrize("quick,waits", [(False, [6, 6, 6]), (True, [3, 3])])
+def test_feeds_give_up_sooner_when_the_receiver_is_answering(quick, waits):
+    seen = []
+
+    def slow(url, timeout):
+        seen.append(timeout)
+        raise TimeoutError
+
+    with patch.object(radar, "get", slow), patch.object(radar.time, "sleep"):
+        assert radar.feed(*HOME, 25, quick=quick)[0] is None
+    assert seen == waits
 
 
 def test_without_a_receiver_nothing_changes(tmp_path):

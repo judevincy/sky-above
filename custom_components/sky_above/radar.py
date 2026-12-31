@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 UA = "sky-above/2 (+https://github.com/judevincy/sky-above)"
 TIMEOUT = 6
+SHORT_TIMEOUT = 3  # for the receiver, and for the online feeds while it is answering
 FI = "https://opendata.adsb.fi/api/v2/lat/{}/lon/{}/dist/{}"
 LOL = "https://api.adsb.lol/v2/lat/{}/lon/{}/dist/{}"
 DB = "https://api.adsbdb.com/v0/{}/{}"
@@ -45,9 +46,9 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 OPENER = urllib.request.build_opener(NoRedirect)
 
 
-def get(url):
+def get(url, timeout=TIMEOUT):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with OPENER.open(req, timeout=TIMEOUT) as r:
+    with OPENER.open(req, timeout=timeout) as r:
         raw = r.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError("response too large")
@@ -83,13 +84,14 @@ def save(path, data):
     os.replace(tmp, path)
 
 
-def feed(lat, lon, nm):
+def feed(lat, lon, nm, quick=False):
+    """quick: the receiver already has aircraft to show, so give up on the online feeds sooner."""
     errors = []
-    for url in (FI, LOL, FI):
+    for url in (FI, LOL) if quick else (FI, LOL, FI):
         try:
             if errors:
                 time.sleep(1)  # adsb.fi allows 1 request a second
-            data = get(url.format(lat, lon, nm))
+            data = get(url.format(lat, lon, nm), SHORT_TIMEOUT if quick else TIMEOUT)
             items = data.get("aircraft", data.get("ac"))
             if not isinstance(items, list):
                 raise ValueError("no aircraft list")
@@ -115,7 +117,7 @@ def receiver_url(text):
 
 def read_receiver(url):
     """What a readsb, tar1090 or dump1090-fa receiver hears now, and the time it wrote that."""
-    data = get(url)
+    data = get(url, SHORT_TIMEOUT)
     if not isinstance(data, dict) or not isinstance(data.get("aircraft"), list):
         raise ValueError("no aircraft list")
     items = []
@@ -472,13 +474,13 @@ class Radar:
         if self.cache is None:
             os.makedirs(self.folder, exist_ok=True)
             self.cache, self.saved = load(self.cache_path, {}), now
+        own = self.listen(now) if self.receiver else None
         if self.pause.get("until", 0) > now:
             items, error = None, "Feed unreachable, paused for {} s".format(int(self.pause["until"] - now) + 1)
         else:
             # only a rounded position (within about 1 km) leaves the house
-            items, error = feed(round(lat, 2), round(lon, 2), nm)
+            items, error = feed(round(lat, 2), round(lon, 2), nm, quick=own is not None)
             self.pause = next_pause(self.pause, items is not None, now)
-        own = self.listen(now) if self.receiver else None
         if own is not None:
             items, error = merge(items or [], own), None
         status = {"receiver": own is not None} if self.receiver else {}
