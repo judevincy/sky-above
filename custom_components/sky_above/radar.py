@@ -12,6 +12,11 @@ FI = "https://opendata.adsb.fi/api/v2/lat/{}/lon/{}/dist/{}"
 LOL = "https://api.adsb.lol/v2/lat/{}/lon/{}/dist/{}"
 DB = "https://api.adsbdb.com/v0/{}/{}"
 ROUTES = "https://vrs-standing-data.adsb.lol/routes/{}/{}.json"
+# adsb.im takes programs it has not approved only over plain http, with a contact in the User-Agent,
+# many callsigns in one request and at most one request every 30 seconds. https gets a refusal.
+ROUTESET = "http://adsb.im/api/0/routeset"
+ROUTESET_EVERY = 30
+ROUTESET_MAX = 100  # callsigns in one request, as tar1090 does
 HELI_TYPES = {"EC20","EC30","EC35","EC45","EC55","EC75","H135","H145","H160","H175","A109","A119",
     "A139","A169","A189","S61","S70","S76","S92","B06","B105","B212","B412","B429","B505","R22",
     "R44","R66","EXPL","H47","CH47","H64","H60","NH90","PUMA","AS32","AS50","AS55","AS65","GAZL",
@@ -50,8 +55,12 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 OPENER = urllib.request.build_opener(NoRedirect)
 
 
-def get(url, timeout=TIMEOUT):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+def get(url, timeout=TIMEOUT, body=None):
+    """The JSON at this address. With a body, that is sent as JSON in a POST."""
+    headers = {"User-Agent": UA, "Accept": "application/json"}
+    if body is not None:
+        headers["Content-Type"], body = "application/json", json.dumps(body).encode()
+    req = urllib.request.Request(url, data=body, headers=headers)
     with OPENER.open(req, timeout=timeout) as r:
         raw = r.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
@@ -198,6 +207,23 @@ def route_airports(res):
     return stops
 
 
+def routeset(asked):
+    """What adsb.im knows about these callsigns: {callsign: airports, or None when it has no route that fits}.
+    It is told where each plane is, {callsign: (lat, lon)}, and says whether the route can be right."""
+    answer = get(ROUTESET, body={"planes": [{"callsign": c, "lat": lat, "lng": lon}
+                                            for c, (lat, lon) in asked.items()]})
+    if not isinstance(answer, list):
+        raise ValueError("no list of routes")
+    found = dict.fromkeys(asked)
+    for r in answer:  # null for a callsign it does not know
+        if isinstance(r, dict) and r.get("callsign") in found and r.get("plausible") is not False:
+            try:
+                found[r["callsign"]] = route_airports(r) or None
+            except (KeyError, TypeError, ValueError, AttributeError):
+                pass
+    return found
+
+
 def lookup(job):
     """Returns (key, data or None, cacheable)."""
     kind, ident = job
@@ -277,7 +303,8 @@ def is_charter(call, cache, now):
         return False
     listed, db = cache.get("route:" + rk), cache.get("callsign:" + call)
     route = (db or {}).get("d") or {}
-    if goes_somewhere((listed or {}).get("d") or []) or goes_somewhere(
+    asked = (cache.get("routeset:" + call) or {}).get("d") or []
+    if goes_somewhere((listed or {}).get("d") or []) or goes_somewhere(asked) or goes_somewhere(
             [route.get("origin"), route.get("destination")]):
         cache["code:" + rk[:3]] = {"t": now, "d": True}
         return False
@@ -386,6 +413,24 @@ def off_route(lat, lon, alt_ft, o, d):
     return trip > 200 and near > 15 + max(alt_ft, 0) / 100
 
 
+def choose_leg(lat, lon, track, height, stops, on_ground):
+    """The leg of these stops that the plane is on, or (None, None)."""
+    if not on_ground:
+        return pick_leg(lat, lon, track, stops, height)
+    # parked at an airport, the leg in and the leg out fit equally well: then say neither
+    legs = [leg for leg in zip(stops, stops[1:]) if plausible(lat, lon, *leg)
+            and not off_route(lat, lon, height, *leg)]
+    return legs[0] if len(legs) == 1 else ({}, {}) if legs else (None, None)
+
+
+def sources_differ(stops, route):
+    """True if adsbdb.com gives an airport that is not on the listed route, so one of the two is wrong."""
+    ends = [a for a in (route.get("origin"), route.get("destination"))
+            if a and "latitude" in a and "longitude" in a]
+    return bool(stops) and any(
+        all(dist_nm(a["latitude"], a["longitude"], s["latitude"], s["longitude"]) > 5 for s in stops) for a in ends)
+
+
 def source(kind):
     """How the position was found, from the type readsb gives each aircraft."""
     for start, name in (("adsb", "ADS-B"), ("adsr", "ADS-B"), ("adsc", "ADS-C"), ("mlat", "MLAT"),
@@ -434,9 +479,10 @@ def moving(p, home_lat, home_lon):
 
 
 def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own=None, heard=None,
-          ground=None, names=None):
+          ground=None, names=None, ask=None):
     """The aircraft in the air, nearest first. heard: what the user's own receiver hears, or None
-    without a receiver. ground: a list that is filled with what that receiver hears on the ground."""
+    without a receiver. ground: a list that is filled with what that receiver hears on the ground.
+    ask: a dict that is filled with the callsigns worth asking adsb.im about, and where each plane is."""
     receiver, heard, names = heard is not None, heard or set(), names or {}
     planes, landed = [], []
     for p in map(clean, items):
@@ -507,19 +553,22 @@ def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own
         height = p.get("alt_baro", p.get("alt_geom"))
         if on_ground:  # without a position the airport can be some way from home, so allow 40 km
             height = 2500 if d is None else 0
-        if on_ground:
-            # parked at an airport, the leg in and the leg out fit equally well: then say neither
-            legs = [leg for leg in zip(stops, stops[1:]) if plausible(lat, lon, *leg)
-                    and not off_route(lat, lon, height, *leg)]
-            o, t = legs[0] if len(legs) == 1 else (None, None)
-            if not legs:
-                o, t = route.get("origin") or {}, route.get("destination") or {}
-        else:
-            o, t = pick_leg(lat, lon, track, stops, height)
-            if not o:
-                o, t = route.get("origin") or {}, route.get("destination") or {}
+        # adsb.im judged its route against the position of this plane, so that one comes first
+        asked = cache.get("routeset:" + call)
+        o, t = choose_leg(lat, lon, track, height, (asked or {}).get("d") or [], on_ground)
+        fits = o is not None
+        if not fits:
+            o, t = choose_leg(lat, lon, track, height, stops, on_ground)
+        if o is None:
+            o, t = route.get("origin") or {}, route.get("destination") or {}
         ok = (bool(o and t) and plausible(lat, lon, o, t)
               and not wrong_way(lat, lon, track, o, t) and not off_route(lat, lon, height, o, t))
+        if (ask is not None and d is not None and len(ask) < ROUTESET_MAX
+                and AIRLINE_CALL.match(call) and call[:3] not in CHARTER
+                and not fits and (not ok or sources_differ(stops, route))
+                # asked before without a route that fits: again after an hour, as planes reuse a callsign
+                and not (asked and now - asked["t"] < 3600)):
+            ask.setdefault(call, (round(lat, 2), round(lon, 2)))  # within about 1 km, like home
         squawk = p.get("squawk") or ""
         now_values = moving(p, home_lat, home_lon)
         if not (receiver and h in heard):  # signal and age are about the user's own antenna
@@ -568,7 +617,7 @@ def result(flights, nm, error, updated):
 def prune(cache, now):
     """Drop old lookups so the cache stays small."""
     for k in [k for k, v in cache.items()
-              if (k.startswith(("callsign:", "route:")) and now - v["t"] >= 6 * 3600)
+              if (k.startswith(("callsign:", "route:", "routeset:")) and now - v["t"] >= 6 * 3600)
               or (k.startswith("aircraft:") and now - v["t"] >= 90 * 86400)]:
         del cache[k]
 
@@ -586,6 +635,7 @@ class Radar:
         self.last, self.last_time, self.saved = None, 0, 0
         self.receiver = ""  # address of the user's own receiver, if there is one
         self.written, self.written_seen = None, 0
+        self.ask, self.ask_after = {}, None  # callsigns for adsb.im, and when it may be asked
 
     def listen(self, now):
         """Aircraft from the user's receiver, or None when it is not answering."""
@@ -611,6 +661,22 @@ class Radar:
                 planes[h] = moving(p, lat, lon)
         return {"receiver": True, "planes": planes}
 
+    def ask_routes(self, now):
+        """Ask adsb.im about every flight without a route in one request, when it is time for the next."""
+        if self.ask_after is None:  # just started: collect callsigns first, as a restart must not ask sooner
+            self.ask_after = now + ROUTESET_EVERY
+        if not self.ask or now < self.ask_after:
+            return
+        try:
+            for call, stops in routeset(self.ask).items():
+                self.cache["routeset:" + call] = {"t": now, "d": stops}
+            wait = ROUTESET_EVERY
+        except urllib.error.HTTPError as e:
+            wait = 3600 if e.code in (401, 403, 429) else 300  # refused, so leave it alone for a while
+        except Exception:  # noqa: BLE001 - the other sources carry on
+            wait = 300
+        self.ask, self.ask_after = {}, time.time() + wait
+
     def refresh(self, lat, lon, nm):
         now = time.time()
         if self.cache is None:
@@ -633,9 +699,11 @@ class Radar:
                 return dict(self.last, error=error + ", showing last good result", **status)
             return dict(result([], nm, error, time.strftime("%H:%M:%S")), **status)
         heard = {p["hex"].strip().lower() for p in own or ()} if self.receiver else None
-        ground = []
+        self.ask_routes(now)
+        ground, ask = [], {}
         out = result(build(items, lat, lon, nm, self.cache, now, self.watch_path, self.keep, self.own,
-                           heard, ground, self.names), nm, None, time.strftime("%H:%M:%S"))
+                           heard, ground, self.names, ask), nm, None, time.strftime("%H:%M:%S"))
+        self.ask = ask
         out.update(status)
         if self.receiver:
             out["ground"] = ground

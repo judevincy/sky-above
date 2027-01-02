@@ -234,14 +234,15 @@ fit: false                        # optional, stops the radar sizing itself to t
 | No alerts | The test alert arrives, the switch is on, and the range is at least the alert distance |
 
 ## Notes
-- **Privacy:** only your position rounded to about 1 km, and the codes and callsigns of nearby aircraft, leave your home. The
+- **Privacy:** only your position rounded to about 1 km, and the codes and callsigns of nearby aircraft, leave your home. For flights without a
+  sure route, the plane's own position, rounded the same way, goes to adsb.im without encryption, as it only accepts that. The
   map layer and fonts load from OpenStreetMap and Google Fonts. With **RAIN ON**, your browser asks RainViewer for the
   rain picture over your area, which tells it roughly where you are.
 - **Sharing screenshots:** the radar is centred on your home. Use the 58 mile range, or turn the map off.
 - **Outside the UK:** police aircraft on the Plane-Alert list are recognised everywhere. Police and air ambulance
   callsigns are built in for the UK, Germany, France, Spain, Switzerland, Scandinavia and some others. Add your own for the
   rest, see [Alerts](#alerts).
-- Data: [adsb.fi](https://adsb.fi) (personal, non-commercial use), adsb.lol, adsbdb.com. Check their terms. Routes come from [Virtual Radar Server's standing data](https://github.com/vradarserver/standing-data) (CC0), served by adsb.lol, with adsbdb.com as the fallback. Notable aircraft come from [Plane-Alert](https://github.com/sdr-enthusiasts/plane-alert-db) by SDR-Enthusiasts and contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Your Home Assistant downloads it directly, and it is not included in this repository. Airline and operator names come from the [Mictronics aircraft database](https://www.mictronics.de/aircraft-database/) (as packaged in [tar1090-db](https://github.com/wiedehopf/tar1090-db)), under the [Open Data Commons Attribution License](https://opendatacommons.org/licenses/by/1-0/), also downloaded directly.
+- Data: [adsb.fi](https://adsb.fi) (personal, non-commercial use), adsb.lol, adsbdb.com. Check their terms. Routes come from [Virtual Radar Server's standing data](https://github.com/vradarserver/standing-data) (CC0), served by adsb.lol, with adsbdb.com as the fallback. Flights that neither knows, or where the two disagree, are asked from [adsb.im](https://adsb.im) (non-commercial use), all in one request and at most once every 30 seconds. Notable aircraft come from [Plane-Alert](https://github.com/sdr-enthusiasts/plane-alert-db) by SDR-Enthusiasts and contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Your Home Assistant downloads it directly, and it is not included in this repository. Airline and operator names come from the [Mictronics aircraft database](https://www.mictronics.de/aircraft-database/) (as packaged in [tar1090-db](https://github.com/wiedehopf/tar1090-db)), under the [Open Data Commons Attribution License](https://opendatacommons.org/licenses/by/1-0/), also downloaded directly.
 
 ## Contributors
 | Who | What |
