@@ -196,7 +196,7 @@ Sky Above adds `/data/aircraft.json` for you. A full address ending in `.json` i
 | Airports | A control tower marks each one, at ranges up to 58 miles. Tap one for its name, codes, distance and, with your own receiver, the planes on the ground there. Small airfields are marked at 29 miles or closer. The list is from [OurAirports](https://ourairports.com) (public domain) and comes with Sky Above |
 | Rain | **RAIN ON/OFF** button, off until you choose it, remembered per browser. Recent rain radar from [RainViewer](https://www.rainviewer.com/), whose free service is for personal and educational use only |
 | Zoom | Mouse wheel or pinch. Double-click to reset |
-| Aircraft details | Tap a plane or a list entry to open its details in the middle of the screen, track it, or open it on the **Live map** or **Flightradar24** |
+| Aircraft details | Tap a plane or a list entry to open its details in the middle of the screen, track it, or open it on the **Live map** or **Flightradar24**. In the Home Assistant app on Android, Flightradar24 opens in Chrome |
 | Themes | **THEME** button: Neon, Tokyo Night, Catppuccin, Dracula, Radar green, Amber, Night, Day, Colour-blind safe, or **Auto** to follow Home Assistant's light and dark mode. Remembered per browser |
 | Screen size | The radar and its buttons always fit the window, and the list scrolls. On a phone the list is below the radar. If two plane names would overlap, one is hidden until you tap that plane or zoom in |
 | Alert distance | **ALERT − / +** at the top sets how close an aircraft must come before you get an alert. A dashed pink ring shows it on the radar |

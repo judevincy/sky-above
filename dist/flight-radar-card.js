@@ -4,6 +4,12 @@ const HELI = "M3 3.6 4.4 2.2 12 9.8l7.6-7.6L21 3.6 13.6 11v3l-.6 4h3v1.5H8V18h3l
 // Plane-Alert category names that need explaining
 const CATEGORY = { "Flying Doctors": "Air ambulance" };
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// Flightradar24 by callsign. The Home Assistant app on Android hands that page to the Flightradar24 app, which cannot
+// find the flight, so there the link names Chrome. Every other browser gets the normal address.
+const flightradar = (call) => {
+  const page = `www.flightradar24.com/${encodeURIComponent(call)}`;
+  return /Android.*Home Assistant\//.test(navigator.userAgent) ? `intent://${page}#Intent;scheme=https;package=com.android.chrome;end` : `https://${page}`;
+};
 const compass = (b) => ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(b / 45) % 8];
 const icon = (heli) => `<svg viewBox="0 0 24 24"><path d="${heli ? HELI : PLANE}"/></svg>`;
 // range buttons in nautical miles. The two wide ones only show with the user's own receiver.
@@ -1001,7 +1007,7 @@ class FlightRadarCard extends HTMLElement {
       <div class="cols"><div>${photo ? `<img src="${esc(photo)}" alt="">` : ""}${track}
       <div class="links"><a href="https://globe.adsb.fi/?icao=${encodeURIComponent(f.hex)}" target="_blank" rel="noopener">LIVE MAP ↗</a>${
         // it looks planes up by callsign or registration, so there is no link when the plane sends neither
-        plain(f.flight) === plain(f.hex) ? "" : `<a href="https://www.flightradar24.com/${encodeURIComponent(plain(f.flight))}" target="_blank" rel="noopener noreferrer">FLIGHTRADAR24 ↗</a>`}</div>${link ? `<a class="more" href="${esc(link)}" target="_blank" rel="noopener noreferrer">ABOUT THIS AIRCRAFT ↗</a>` : ""}</div><dl>${this._details(f)}</dl></div>`;
+        plain(f.flight) === plain(f.hex) ? "" : `<a href="${flightradar(plain(f.flight))}" target="_blank" rel="noopener noreferrer">FLIGHTRADAR24 ↗</a>`}</div>${link ? `<a class="more" href="${esc(link)}" target="_blank" rel="noopener noreferrer">ABOUT THIS AIRCRAFT ↗</a>` : ""}</div><dl>${this._details(f)}</dl></div>`;
   }
   _draw(a) {
     const $ = (s) => this.shadowRoot.querySelector(s);
