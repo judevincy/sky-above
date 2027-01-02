@@ -99,7 +99,7 @@ AMS_DB = {"latitude": 52.3086, "longitude": 4.76389, "municipality": "Amsterdam"
 class RouteTests(unittest.TestCase):
     """No network: lookup() is replaced, so only the choice between sources is tested."""
 
-    def build(self, answers, call="KLM89A", lat=53.3, lon=-1.5, track=280):
+    def build(self, answers, call="KLM89A", lat=53.3, lon=-1.5, track=280, alt=20000):
         original = radar.lookup
         self.asked = []
 
@@ -108,8 +108,10 @@ class RouteTests(unittest.TestCase):
             return "{}:{}".format(*job), answers.get(job[0]), True
         radar.lookup = fake
         try:
-            item = record(hex="~abc123", flight=call, lat=lat, lon=lon, track=track)
-            return radar.build([item], lat, lon, RADIUS_NM, {}, time.time())[0]
+            item = record(hex="~abc123", flight=call, lat=lat, lon=lon, track=track, alt_baro=alt)
+            ground = []
+            found = radar.build([item], lat, lon, RADIUS_NM, {}, time.time(), heard={"~abc123"}, ground=ground)
+            return (found + ground)[0]
         finally:
             radar.lookup = original
 
@@ -178,6 +180,31 @@ class RouteTests(unittest.TestCase):
         self.assertTrue(radar.wrong_way(51.96, -2.3, 297, dub, stn))
         self.assertFalse(radar.wrong_way(51.96, -2.3, None, dub, stn))
         self.assertFalse(radar.wrong_way(52.0, -.3, 297, dub, stn))       # turning to land, 40 km out
+
+    def test_out_of_date_route_is_hidden_when_the_plane_is_landing_somewhere_else(self):
+        # EXS3WP on 2 January 2027: landing at Birmingham, listed as East Midlands - Verona and Lanzarote - Manchester
+        ema, vrn = airport("EMA", 52.8311, -1.32806), airport("VRN", 45.3957, 10.8885)
+        ace = {"latitude": 28.9455, "longitude": -13.6052, "iata_code": "ACE"}
+        man = {"latitude": 53.34938, "longitude": -2.27952, "iata_code": "MAN"}
+        answers = {"route": radar.route_airports({"_airports": [ema, vrn]}),
+                   "callsign": {"origin": ace, "destination": man, "airline": {"name": "Jet2.com"}}}
+        here = dict(call="EXS3WP", lat=52.44, lon=-1.73, track=325)
+        for alt in (825, 0, "ground"):
+            f = self.build(answers, alt=alt, **here)
+            self.assertEqual((f["dest"], f["dest_code"], f["origin_code"], f["who"]),
+                             ("Route not known", "", "", "Jet2.com"), alt)
+        # the same plane really leaving East Midlands keeps its route
+        f = self.build(answers, call="EXS3WP", lat=52.80, lon=-1.25, track=120, alt=1200)
+        self.assertEqual((f["origin_code"], f["dest_code"]), ("EMA", "VRN"))
+
+    def test_low_flying_keeps_routes_that_can_be_right(self):
+        bhx, pmi = (dict(latitude=a, longitude=b) for a, b in ((52.4539, -1.748), (39.55, 2.74)))
+        self.assertFalse(radar.off_route(52.20, -1.60, 3000, bhx, pmi))   # 30 km out on the approach
+        self.assertFalse(radar.off_route(51.5, -1.0, 9000, bhx, pmi))     # no longer low
+        self.assertFalse(radar.off_route(51.5, -1.0, None, bhx, pmi))     # height not known
+        self.assertTrue(radar.off_route(51.5, -1.0, 2000, bhx, pmi))
+        kirkwall, fair_isle = (dict(latitude=a, longitude=b) for a, b in ((58.958, -2.905), (59.535, -1.628)))
+        self.assertFalse(radar.off_route(59.25, -2.27, 1000, kirkwall, fair_isle))  # island hop
 
     def test_route_list_is_only_asked_about_airline_callsigns(self):
         self.build({}, call="GABCD")

@@ -349,11 +349,12 @@ def wrong_way(lat, lon, track, o, d):
     return far and abs((bearing(lat, lon, d["latitude"], d["longitude"]) - track + 180) % 360 - 180) > 100
 
 
-def pick_leg(lat, lon, track, stops):
+def pick_leg(lat, lon, track, stops, alt_ft=None):
     """The leg of a route that fits this position, or (None, None).
     Out-and-back legs fit equally well, so the direction of flight settles those."""
     legs = [(o, d) for o, d in zip(stops, stops[1:])
-            if plausible(lat, lon, o, d) and not wrong_way(lat, lon, track, o, d)]
+            if plausible(lat, lon, o, d) and not wrong_way(lat, lon, track, o, d)
+            and not off_route(lat, lon, alt_ft, o, d)]
 
     def fit(leg):
         turn = 0
@@ -370,6 +371,19 @@ def plausible(lat, lon, o, d):
         return km(a, b, lat, lon) + km(lat, lon, c, e) <= 1.25 * km(a, b, c, e) + 150
     except (KeyError, TypeError):
         return False
+
+
+def off_route(lat, lon, alt_ft, o, d):
+    """True if the plane is too low to be between these two airports, so it is using another one.
+    Low means near the runway: 15 km away when on the ground, and 10 km more for each 1,000 ft.
+    Short hops are left alone, because island planes stay low all the way. Height is above sea
+    level, so at a high airport this says nothing rather than something wrong."""
+    if alt_ft is None or alt_ft > 5000:
+        return False
+    km = lambda x, y: dist_nm(lat, lon, x, y) * 1.852
+    trip = dist_nm(o["latitude"], o["longitude"], d["latitude"], d["longitude"]) * 1.852
+    near = min(km(x["latitude"], x["longitude"]) for x in (o, d))
+    return trip > 200 and near > 15 + max(alt_ft, 0) / 100
 
 
 def source(kind):
@@ -490,18 +504,22 @@ def build(items, home_lat, home_lon, nm, cache, now, watch_path="", keep=(), own
         # without a position, an aircraft the receiver hears on the ground is near home
         lat, lon = (home_lat, home_lon) if d is None else (p["lat"], p["lon"])
         track = None if on_ground else p.get("track")  # taxiing points anywhere
+        height = p.get("alt_baro", p.get("alt_geom"))
+        if on_ground:  # without a position the airport can be some way from home, so allow 40 km
+            height = 2500 if d is None else 0
         if on_ground:
             # parked at an airport, the leg in and the leg out fit equally well: then say neither
-            legs = [leg for leg in zip(stops, stops[1:]) if plausible(lat, lon, *leg)]
+            legs = [leg for leg in zip(stops, stops[1:]) if plausible(lat, lon, *leg)
+                    and not off_route(lat, lon, height, *leg)]
             o, t = legs[0] if len(legs) == 1 else (None, None)
             if not legs:
                 o, t = route.get("origin") or {}, route.get("destination") or {}
         else:
-            o, t = pick_leg(lat, lon, track, stops)
+            o, t = pick_leg(lat, lon, track, stops, height)
             if not o:
                 o, t = route.get("origin") or {}, route.get("destination") or {}
         ok = (bool(o and t) and plausible(lat, lon, o, t)
-              and not wrong_way(lat, lon, track, o, t))
+              and not wrong_way(lat, lon, track, o, t) and not off_route(lat, lon, height, o, t))
         squawk = p.get("squawk") or ""
         now_values = moving(p, home_lat, home_lon)
         if not (receiver and h in heard):  # signal and age are about the user's own antenna
