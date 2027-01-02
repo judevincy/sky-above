@@ -378,7 +378,7 @@ def off_route(lat, lon, alt_ft, o, d):
     Low means near the runway: 15 km away when on the ground, and 10 km more for each 1,000 ft.
     Short hops are left alone, because island planes stay low all the way. Height is above sea
     level, so at a high airport this says nothing rather than something wrong."""
-    if alt_ft is None or alt_ft > 5000:
+    if not isinstance(alt_ft, (int, float)) or alt_ft > 5000:
         return False
     km = lambda x, y: dist_nm(lat, lon, x, y) * 1.852
     trip = dist_nm(o["latitude"], o["longitude"], d["latitude"], d["longitude"]) * 1.852

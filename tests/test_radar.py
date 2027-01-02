@@ -189,6 +189,7 @@ class RouteTests(unittest.TestCase):
         answers = {"route": radar.route_airports({"_airports": [ema, vrn]}),
                    "callsign": {"origin": ace, "destination": man, "airline": {"name": "Jet2.com"}}}
         here = dict(call="EXS3WP", lat=52.44, lon=-1.73, track=325)
+        self.build(answers, alt="bad", **here)  # a malformed height must not stop the refresh
         for alt in (825, 0, "ground"):
             f = self.build(answers, alt=alt, **here)
             self.assertEqual((f["dest"], f["dest_code"], f["origin_code"], f["who"]),
